@@ -42,12 +42,19 @@ self.fetch = async (input, init) => {
   return realFetch(input, init);
 };
 
-let tts = null, loading = null, queue = [], busy = false;
+let tts = null, loading = null, queue = [], busy = false, g2p = null, phonemize = null;
+const fallbackCache = new Map();
 
 async function load() {
   if (tts) return tts;
   if (!loading) loading = (async () => {
-    const { KokoroTTS, env } = await import(BASE + 'kokoro.js');
+    const k = await import(BASE + 'kokoro.js');
+    const { KokoroTTS, env } = k;
+    phonemize = k.phonemize;
+    // American voices read with misaki's dictionaries (what Kokoro was trained on); see g2p.js
+    const g = await import(BASE + 'g2p.js');
+    await g.loadLexicon(BASE + 'lexicon/');
+    g2p = g.g2p;
     env.wasmPaths = { mjs: BASE + 'ort.js', wasm: BASE + 'ort.wasm' };
     tts = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'q8', device: 'wasm' });
     return tts;
@@ -62,7 +69,15 @@ async function pump() {
     const job = queue.shift();
     try {
       const t = await load();
-      const a = await t.generate(job.text, { voice: job.voice, speed: job.speed });
+      let a;
+      if (g2p && /^a/.test(job.voice)) {
+        const ps = await g2p(job.text, async w => {
+          if (!fallbackCache.has(w)) fallbackCache.set(w, await phonemize(w, 'a'));
+          return fallbackCache.get(w);
+        });
+        const { input_ids } = t.tokenizer(ps, { truncation: true });
+        a = await t.generate_from_ids(input_ids, { voice: job.voice, speed: job.speed });
+      } else a = await t.generate(job.text, { voice: job.voice, speed: job.speed });
       const pcm = a.audio instanceof Float32Array ? a.audio : new Float32Array(a.audio);
       post({ type: 'audio', id: job.id, pcm, sr: a.sampling_rate }, [pcm.buffer]);
     } catch (e) {
