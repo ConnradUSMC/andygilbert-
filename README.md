@@ -7,7 +7,7 @@ An Audible-style iPhone web app that reads your books aloud with voices that run
 ## Install on iPhone
 1. Open the link above in Safari.
 2. Tap Share → Add to Home Screen.
-3. Open Read Aloud from the home screen. The first time, it downloads the voice (about 100 MB, once). After that it works offline.
+3. Open Read Aloud from the home screen. The first time, it downloads the voice (about 80 MB, once). After that it works offline.
 
 ## What it does
 - Library of books with progress and covers; opens TXT, EPUB, PDF and HTML files.

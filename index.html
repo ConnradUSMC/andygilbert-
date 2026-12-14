@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#123c3f;--bg2:#1b4f53;--bg3:#0d2e30;--on:#eef6f4;--mut:#b4cfcb;--ac:#f5b83d;--acI:#1d1606;--hl:#f5b83d40}
 *{box-sizing:border-box;min-width:0}
@@ -394,17 +394,31 @@ const kWait=new Map();
 const mb=n=>(n/1048576).toFixed(0);
 let setupText='';
 function setupUI(t){setupText=t;if(P.book&&P.wait)status(t||'Preparing the audio…');const e=$('#setupNote');if(e)e.textContent=t}
+/* The voice uses several processor cores when the page is cross-origin isolated (sw.js turns that on).
+   If the multi-core start ever fails or hangs on a device, it starts again on one core and remembers. */
+const multiCore=()=>self.crossOriginIsolated&&!store.get('ra-1core');
+let kWatch=0;
+function watch(ms){clearTimeout(kWatch);kWatch=ms?setTimeout(()=>oneCore(),ms):0}
+function oneCore(){
+ if(!multiCore()||kReady||!kw)return false;
+ store.set('ra-1core',1);watch(0);
+ try{kw.terminate()}catch{}kw=null;
+ for(const w of kWait.values())w.rej(new Error('cancelled'));kWait.clear();
+ if(kLoadP){setupUI('Starting the voice…');kWorker().postMessage({type:'load'})}
+ return true;
+}
 function kWorker(){
  if(kw)return kw;
- kw=new Worker('k/worker.js',{type:'module'});
+ kw=new Worker('k/worker.js'+(multiCore()?'':'?nt=1'),{type:'module'});
  kw.onmessage=e=>{
   const m=e.data;
-  if(m.type==='progress')setupUI(m.loaded<m.total?`Setting up the voice (first time only): ${mb(m.loaded)} of ${mb(m.total)} MB`:'Starting the voice…');
-  else if(m.type==='ready'){kReady=true;store.set('ra-k',1);setupUI('');try{navigator.storage?.persist?.()}catch{}kLoadRes&&kLoadRes();kick();if(sheetKind==='voice')openVoice()}
-  else if(m.type==='loadError'){kLoadP=null;setupUI('Voice setup failed: '+m.message);kLoadRej&&kLoadRej(new Error(m.message))}
+  if(m.type==='progress'){setupUI(m.loaded<m.total?`Setting up the voice (first time only): ${mb(m.loaded)} of ${mb(m.total)} MB`:'Starting the voice…');watch(m.loaded<m.total?0:90000)}
+  else if(m.type==='stage')watch(90000);
+  else if(m.type==='ready'){watch(0);kReady=true;store.set('ra-k',1);setupUI('');try{navigator.storage?.persist?.()}catch{}kLoadRes&&kLoadRes();kick();if(sheetKind==='voice')openVoice()}
+  else if(m.type==='loadError'){if(oneCore())return;watch(0);kLoadP=null;setupUI('Voice setup failed: '+m.message);kLoadRej&&kLoadRej(new Error(m.message))}
   else{const w=kWait.get(m.id);if(!w)return;kWait.delete(m.id);m.type==='audio'?w.res(m):w.rej(new Error(m.type==='cancelled'?'cancelled':m.message))}
  };
- kw.onerror=()=>{const err=new Error('The voice could not start on this device.');kw=null;kReady=false;kLoadP=null;setupUI(err.message);kLoadRej&&kLoadRej(err);for(const w of kWait.values())w.rej(err);kWait.clear()};
+ kw.onerror=()=>{if(oneCore())return;watch(0);const err=new Error('The voice could not start on this device.');kw=null;kReady=false;kLoadP=null;setupUI(err.message);kLoadRej&&kLoadRej(err);for(const w of kWait.values())w.rej(err);kWait.clear()};
  return kw;
 }
 function kLoad(){
@@ -488,7 +502,7 @@ async function setWake(){
 
 /* ---------- the player ---------- */
 const au=new Audio();au.preload='auto';
-const P={book:null,ch:0,s:0,file:null,wait:null,tok:0};
+const P={book:null,ch:0,s:0,file:null,wait:null,want:false,tok:0};
 let sleepAt=0,sleepCh=false,lastSave=0;
 const status=t=>{$('#pStat').textContent=t||''};
 const playing=()=>!!P.file&&!au.paused;
@@ -510,10 +524,10 @@ async function openAt(c,s,play){
  let key=AK(b,v,c,'all');
  if(!have.has(key))key=AK(b,v,c,partOf(n,s));
  if(!have.has(key)){
-  P.wait=key;failed.delete(key);if(isFile())au.pause();
+  P.wait=key;P.want=!!play;failed.delete(key);if(isFile())au.pause();
   status(setupText||'Preparing the audio…');setPlayUI(play?'wait':'');kick();
-  try{await waitFor(key)}catch(e){if(my===P.tok){P.wait=null;status('');setPlayUI('');msg(e.message)}return}
-  if(my!==P.tok)return;P.wait=null;status('');
+  try{await waitFor(key)}catch(e){if(my===P.tok){P.wait=null;P.want=false;status('');setPlayUI('');msg(e.message)}return}
+  if(my!==P.tok)return;P.wait=null;play=P.want;P.want=false;status('');
  }
  const rec=await dbGet('audio',key);
  if(my!==P.tok)return;
@@ -531,14 +545,14 @@ async function openAt(c,s,play){
  kick();
 }
 function setPlayUI(mode){
- const on=mode==='wait'||playing();
+ const on=mode==='wait'||playing()||(!!P.wait&&!!P.want);
  for(const p of document.querySelectorAll('.pp'))p.setAttribute('d',on?ICON.pause:ICON.play);
  $('#play').setAttribute('aria-label',on?'Pause':'Play');$('#miniPlay').setAttribute('aria-label',on?'Pause':'Play');
  if('mediaSession' in navigator)navigator.mediaSession.playbackState=playing()?'playing':'paused';
 }
 function toggle(){
  if(!P.book)return;
- if(P.wait){P.tok++;P.wait=null;status('');setPlayUI('');return}
+ if(P.wait){if(!P.want){P.want=true;unlock();setPlayUI('wait');return}P.tok++;P.wait=null;P.want=false;status('');setPlayUI('');return}
  if(isFile()){au.paused?au.play().catch(()=>{}):au.pause();return}
  unlock();openAt(P.ch,P.s,true);
 }
@@ -554,8 +568,9 @@ async function skip(d){
   return}
  au.currentTime=t;
 }
-const prevCh=()=>{const was=playing()||!!P.wait;P.s>1||P.ch===0?openAt(P.ch,0,was):openAt(P.ch-1,0,was)};
-const nextCh=()=>{if(P.ch+1<P.book.chapters.length)openAt(P.ch+1,0,playing()||!!P.wait)};
+const wantsPlay=()=>playing()||(!!P.wait&&!!P.want);
+const prevCh=()=>{const was=wantsPlay();P.s>1||P.ch===0?openAt(P.ch,0,was):openAt(P.ch-1,0,was)};
+const nextCh=()=>{if(P.ch+1<P.book.chapters.length)openAt(P.ch+1,0,wantsPlay())};
 
 au.addEventListener('timeupdate',()=>{
  if(!isFile())return;
@@ -721,7 +736,7 @@ $('#oChap').addEventListener('click',()=>{
 });
 function openVoice(){
  const b=P.book,v=voiceOf(b);
- sheet('voice','Voice',`${kReady?'':`<p class="note" id="setupNote">${esc(setupText||'The voice runs on this phone. Setting it up downloads about 90 MB once.')}</p>`}<div class="list">${VOICES.map(([id,n,d])=>`<button type="button" data-v="${id}" aria-current="${id===v}"><span>${n}<small>${d}</small></span>${id===v?svg(ICON.check):''}</button>`).join('')}</div><p class="note">Tap a voice to hear it and use it for this book. Audio already made in the old voice is removed to save space.</p>`);
+ sheet('voice','Voice',`${kReady?'':`<p class="note" id="setupNote">${esc(setupText||'The voice runs on this phone. Setting it up downloads about 65 MB once.')}</p>`}<div class="list">${VOICES.map(([id,n,d])=>`<button type="button" data-v="${id}" aria-current="${id===v}"><span>${n}<small>${d}</small></span>${id===v?svg(ICON.check):''}</button>`).join('')}</div><p class="note">Tap a voice to hear it and use it for this book. Audio already made in the old voice is removed to save space.</p>`);
 }
 $('#oVoice').addEventListener('click',openVoice);
 $('#more').addEventListener('click',()=>{
@@ -737,11 +752,11 @@ $('#shBody').addEventListener('click',async e=>{
  const t=e.target.closest('button');if(!t)return;
  if(t.dataset.s){prefs.speed=+t.dataset.s;savePrefs();au.playbackRate=prefs.speed;lastPos=0;posState();$('#oSpeedV').textContent=prefs.speed+'×';closeSheet();times()}
  else if(t.dataset.z!==undefined){const z=t.dataset.z;sleepCh=z==='ch';sleepAt=z==='ch'||z==='0'?0:Date.now()+z*60000;sleepLabel();closeSheet()}
- else if(t.dataset.c!==undefined){closeSheet();openAt(+t.dataset.c,0,playing()||!!P.wait)}
+ else if(t.dataset.c!==undefined){closeSheet();openAt(+t.dataset.c,0,wantsPlay())}
  else if(t.dataset.v){
   const b=P.book,old=voiceOf(b),nv=t.dataset.v;preview.pause();
   if(nv!==old){
-   const was=playing()||!!P.wait;if(isFile())au.pause();P.tok++;P.wait=null;if(P.file){URL.revokeObjectURL(P.file.url);P.file=null}
+   const was=wantsPlay();if(isFile())au.pause();P.tok++;P.wait=null;if(P.file){URL.revokeObjectURL(P.file.url);P.file=null}
    b.voice=nv;prefs.voice=nv;savePrefs();await dbPut('books',b).catch(()=>{});
    await dbDelPrefix('audio',`${b.id}|${old}|`).catch(()=>{});for(const k of [...have])if(k.startsWith(`${b.id}|${old}|`))have.delete(k);
    updateMeta();openVoice();if(was)openAt(P.ch,P.s,true);
@@ -842,7 +857,15 @@ const SAMPLE={title:'Pride and Prejudice',author:'Jane Austen',chapters:[{title:
  if(document.fonts)document.fonts.ready.then(()=>{covers.clear();renderLib();if(P.book)updateMeta()});
  if(books.some(b=>b.dl&&audioFrac(b)<1)&&store.get('ra-k'))kLoad().catch(()=>{});
 })();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator){
+ navigator.serviceWorker.register('sw.js').catch(()=>{});
+ /* a new version (or the first install, which turns on multi-core voices) takes effect at once if the app has only just opened */
+ let reloading=false;
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{
+  if(reloading||performance.now()>30000||playing()||gen.busy||kw)return;
+  reloading=true;location.reload();
+ });
+}
 }
 </script>
 </body>
