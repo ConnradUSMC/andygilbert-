@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.deepinfra.com; media-src 'self' blob: data:; img-src 'self' data:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Narrator</title>
+<meta name="theme-color" content="#17150f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Narrator">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="icon" type="image/png" href="../icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="home">
+ <header><h1>Narrator</h1><button type="button" id="setBtn" class="link">Settings</button></header>
+ <section id="setup" hidden>
+  <h2>Connect your voice account</h2>
+  <p>The voice runs on DeepInfra, which charges about $11 for a 10-hour book. Create a key there, then paste it here. It stays on this device and is only sent to DeepInfra.</p>
+  <p><a href="https://deepinfra.com/dash/api_keys" target="_blank" rel="noopener">Get a DeepInfra key</a></p>
+  <label for="key">DeepInfra key</label>
+  <input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="row"><button type="button" class="pri" id="keySave">Save key</button><button type="button" id="keyDel" class="link" hidden>Remove key</button></div>
+ </section>
+ <label for="text" class="big">What should I read?</label>
+ <textarea id="text" rows="8" placeholder="Paste or type anything here"></textarea>
+ <p id="cost" class="note"></p>
+ <div class="row"><button type="button" class="pri" id="readBtn">Read this</button><label class="btn" for="file">Add a file</label><input id="file" type="file" class="vh" accept=".txt,.md,.epub,.pdf,.html,.htm,.xhtml,text/*,application/pdf,application/epub+zip"></div>
+ <section id="shelf" hidden><h2>Your reads</h2><ul id="items"></ul></section>
+</main>
+<main id="player" hidden>
+ <header><button type="button" id="back" class="link">Back</button><button type="button" id="voiceBtn" class="link"></button></header>
+ <h1 id="title"></h1>
+ <select id="chap" aria-label="Chapter" hidden></select>
+ <article id="body"></article>
+ <footer>
+  <div id="bar"><i></i></div>
+  <p id="stat" role="status"></p>
+  <div class="ctl"><button type="button" id="speed" aria-label="Speed">1×</button><button type="button" id="prev" aria-label="Back a passage">◀&#xFE0E;◀&#xFE0E;</button><button type="button" id="play" class="pri">Play</button><button type="button" id="next" aria-label="Forward a passage">▶&#xFE0E;▶&#xFE0E;</button><button type="button" id="save">Save</button></div>
+ </footer>
+</main>
+<dialog id="voices" aria-labelledby="vh">
+ <header><h2 id="vh">Voices</h2><button type="button" id="vClose" class="link">Done</button></header>
+ <ul id="vList"></ul>
+ <h3>Add a voice</h3>
+ <label for="vName">Name</label><input id="vName" maxlength="40" autocomplete="off">
+ <label for="vDesc">Describe how it should sound</label>
+ <textarea id="vDesc" rows="4" placeholder="Male American narrator in his fifties. Low, gravelly voice, deadpan, steady pacing."></textarea>
+ <div class="row"><button type="button" id="vTry">Hear a sample</button><button type="button" id="vKeep" class="pri" hidden>Keep this voice</button></div>
+ <details><summary>Use a recording instead</summary>
+  <label for="vFile">A clear recording of one person, 10 to 30 seconds</label><input id="vFile" type="file" accept="audio/*">
+  <label class="chk"><input type="checkbox" id="vOk"> This is my voice, or the speaker gave me permission to copy it</label>
+  <button type="button" id="vRec">Add this voice</button>
+ </details>
+ <p id="vStat" role="status" class="note"></p>
+</dialog>
+<div id="toast" role="alert"></div>
+<script src="files.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
