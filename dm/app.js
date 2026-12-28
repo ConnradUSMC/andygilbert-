@@ -120,8 +120,11 @@ let kw=null,kid=0,kwait=new Map(),talk=0;
 // A recording belongs to its exact words: change the passage and the live voice reads it instead.
 let REC={};const recs=new Map();
 function textKey(t){t=String(t||'').replace(/\s+/g,' ').trim();let o='';for(const seed of [0x811c9dc5,0x1000193]){let h=seed;for(let i=0;i<t.length;i++)h=Math.imul(h^t.charCodeAt(i),16777619)>>>0;o+=h.toString(16).padStart(8,'0')}return o}
-const recorded=k=>Object.hasOwn(REC,k)&&num(REC[k])>0;
-function recording(k){if(!recs.has(k)){const p=(async()=>{const parts=await Promise.all(Array.from({length:Math.min(40,num(REC[k]))},(_,i)=>DB.doc('voice/'+k+'-'+i).get())),bin=parts.map(d=>{if(!d.exists)throw Error('missing');return atob(d.data().b)}),out=new Uint8Array(bin.reduce((n,x)=>n+x.length,0));let o=0;for(const x of bin)for(let i=0;i<x.length;i++)out[o++]=x.charCodeAt(i);return out})();p.catch(()=>recs.delete(k));recs.set(k,p);if(recs.size>12)recs.delete(recs.keys().next().value)}return recs.get(k)}
+const recorded=k=>Object.hasOwn(REC,k)&&(typeof REC[k]==='string'||num(REC[k])>0), unb64=x=>{const t=atob(x),o=new Uint8Array(t.length);for(let i=0;i<t.length;i++)o[i]=t.charCodeAt(i);return o};
+// short lines travel together in one document, so everything a character says arrives at once
+const packs=new Map();
+function packOf(id){if(!packs.has(id)){const p=DB.doc('voice/'+id).get().then(d=>{if(!d.exists)throw Error('missing');return d.data().a||{}});p.catch(()=>packs.delete(id));packs.set(id,p);if(packs.size>10)packs.delete(packs.keys().next().value)}return packs.get(id)}
+function recording(k){if(!recs.has(k)){const p=(async()=>{if(typeof REC[k]==='string'){const a=(await packOf(REC[k]))[k];if(!a)throw Error('missing');return unb64(a)}const parts=await Promise.all(Array.from({length:Math.min(40,num(REC[k]))},(_,i)=>DB.doc('voice/'+k+'-'+i).get())),bin=parts.map(d=>{if(!d.exists)throw Error('missing');return atob(d.data().b)}),out=new Uint8Array(bin.reduce((n,x)=>n+x.length,0));let o=0;for(const x of bin)for(let i=0;i<x.length;i++)out[o++]=x.charCodeAt(i);return out})();p.catch(()=>recs.delete(k));recs.set(k,p);if(recs.size>12)recs.delete(recs.keys().next().value)}return recs.get(k)}
 const warm=t=>{const k=textKey(t);if(DB&&recorded(k))recording(k).catch(()=>{})};
 async function loadVoice(){try{const d=await DB.doc('voice/index').get();if(d.exists&&d.data().v&&typeof d.data().v==='object'){REC=d.data().v;const l=await DB.doc('voice/lines').get();if(l.exists&&l.data().v)LINES=l.data().v;viC='';render();warm(S.scene.text)}}catch{}}
 const heard=n=>recorded('npc-'+n.id);
