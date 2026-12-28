@@ -19,7 +19,7 @@ An Audible-style iPhone web app that reads your books aloud with voices that run
 ## Dungeon master HUD
 **Open it:** https://connradusmc.github.io/andygilbert-/dm/
 
-A control screen for running a fifth-edition campaign: a live painted scene with weather, music and effects, initiative and monsters, 3D dice, a branching story board, clocks and scheduled events, a cast with voices, a fogged battle map, and a separate player screen (`/dm/#player`). The campaign is saved in the browser; use Menu to save it to a file. On claude.ai the same files can also ask Claude for scenes and share the player screen live.
+A control screen for running a fifth-edition campaign: a live painted scene with weather, music and effects, initiative and monsters, 3D dice, a branching story board, clocks and scheduled events, a cast with voices, a fogged battle map, and a separate player screen (`/dm/#player`). A campaign file can also bring its own sessions, script, creatures, handouts, painted maps and a log of planted clues. The campaign is saved in the browser; use Menu to save it to a file. On claude.ai the same files can also ask Claude for scenes and share the player screen live.
 
 ## Credits
 - Voices: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0), run with [kokoro-js](https://github.com/hexgrad/kokoro) and ONNX Runtime Web.

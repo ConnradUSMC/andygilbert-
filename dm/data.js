@@ -139,10 +139,12 @@ const CUES0 = [
 
 const MIN=1,HOUR=60,DAY=1440;
 const BLANK = () => ({
-  name:'My campaign', session:1, time:DAY+8*HOUR, tension:2,
+  name:'My campaign', session:1, time:DAY+8*HOUR, tension:2, dark:false,
   scene:{place:'forest',weather:'clear',mood:'silence',title:'The road ahead',text:''},
   party:[], fight:{on:false,round:0,turn:0,units:[]}, beats:[], clocks:[], secrets:[], events:[], factions:[], npcs:[], cues:CUES0.map(c=>({...c})),
-  map:null, log:[], notes:'', handout:'', deck:[], table:{view:'scene',names:true}
+  map:null, log:[], notes:'', handout:'', deck:[], table:{view:'scene',names:true},
+  // a written campaign can also bring sessions, seeds, trackers, its own creatures, handouts, tables, a script and painted maps
+  about:'', acts:[], seeds:[], trackers:[], ledger:[], led:null, beasts:[], hands:[], tables:{}, book:[], pics:[]
 });
 const SAMPLE = () => ({...BLANK(),
   name:'The Drowned Crown', session:7, sample:true, time:41*DAY+18*HOUR+40, tension:5,
