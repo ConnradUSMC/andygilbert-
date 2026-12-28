@@ -3,21 +3,23 @@
 <head>
 <meta charset="utf-8">
 <title>Dungeon master HUD</title>
-<meta name="claude:search" content="A dungeon master's control room for a fantasy tabletop campaign. A guide for tonight shows what to read, who is there and what can happen next. Log any event in a tagged journal, hand objects and letters to single players, map the world, track quests and run fights with 3D dice. Players join on their phones with their own pack, journal and dice, and a big screen shows scenes, reveals and effects. Deep oxblood with bone lettering and a teal accent. Opens on a sample campaign until you load your own.">
+<meta name="claude:search" content="A dungeon master's control room for a fantasy tabletop campaign. A guide for tonight shows what to read, who is there and what can happen next. Log any event in a tagged journal, hand objects and letters to single players, map the world, track quests and run fights with 3D dice. Players join on their phones with their own pack, journal and dice, and a big screen shows scenes, reveals and effects. A Voices panel speaks for any character. Deep harbor water, sailcloth pages and lantern yellow. Opens on a sample campaign until you load your own.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Grenze+Gotisch:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=IM+Fell+DW+Pica&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="hud">
   <header id="top"></header>
+  <nav id="tabs" aria-label="Sections"></nav>
   <section id="stage"><canvas id="scene" aria-hidden="true"></canvas><div id="stageui"></div></section>
   <aside id="party" aria-label="Party"></aside>
-  <div id="mid"><nav id="tabs" aria-label="Sections"></nav><main id="view"></main></div>
+  <div id="mid"><div id="subs"></div><main id="view"></main></div>
   <aside id="pulse" aria-label="Time and pressure"></aside>
-  <footer id="dock" aria-label="Dice"></footer>
+  <footer id="dock" aria-label="Dice and voices"></footer>
 </div>
+<aside id="vox" aria-label="Voices" hidden></aside>
 <div id="player" hidden></div>
 <canvas id="dice3d" aria-hidden="true"></canvas>
 <div id="readout" role="status" aria-live="polite"></div>

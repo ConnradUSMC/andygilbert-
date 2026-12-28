@@ -105,9 +105,16 @@ function roll(ex,label,o={}){const r=rollExpr(ex,o.adv??U.adv,o.crit);if(!r){toa
 const gen=k=>String(pick(S.tables[k]?.length?S.tables[k]:TABLES[k]||[''])).replace(/\{(\w+)\}/g,(_,x)=>gen(x)).replace(/\ba (?=[aeiou])/g,'an ');
 
 /* ---------- voices: this app's own on the site, Claude's on claude.ai, the browser's otherwise ---------- */
-const KV=[['am_primary','Primary, deep narrator'],['bm_george','George, British'],['am_fenrir','Fenrir, gruff'],['af_nicole','Nicole, whispered'],['bf_emma','Emma, British'],['af_heart','Heart, warm'],['am_puck','Puck, lively'],['bm_fable','Fable, storyteller'],['af_sky','Sky, light'],['bf_isabella','Isabella, crisp']], CV=[['rounded','Rounded, storyteller',.92],['buttery','Buttery, measured',.88],['rounded','Rounded, slow and heavy',.77],['airy','Airy, slow and strange',.77],['glassy','Glassy, composed',.95],['airy','Airy, warm',.95],['buttery','Buttery, quick',1.12],['buttery','Buttery, natural',1],['airy','Airy, quick',1.12],['glassy','Glassy, brisk',1.12]];
+const KV=[['am_primary','Primary, deep narrator'],['bm_george','George, British'],['am_fenrir','Fenrir, gruff'],['af_nicole','Nicole, whispered'],['bf_emma','Emma, British'],['af_heart','Heart, warm'],['am_puck','Puck, lively'],['bm_fable','Fable, storyteller'],['af_sky','Sky, light'],['bf_isabella','Isabella, crisp']], CV=[['rounded','Rounded, storyteller',.92],['buttery','Buttery, measured',.88],['rounded','Rounded, slow and heavy',.77],['airy','Airy, slow and strange',.77],['glassy','Glassy, composed',.95],['airy','Airy, warm',.95],['buttery','Buttery, quick',1.12],['buttery','Buttery, natural',1],['airy','Airy, quick',1.12],['glassy','Glassy, brisk',1.12],['rounded','Rounded, lively',1.08],['rounded','Rounded, hurried',1.24],['buttery','Buttery, slow and close',.76],['glassy','Glassy, slow and cold',.8],['glassy','Glassy, breathless',1.28],['airy','Airy, gentle',.86],['airy','Airy, breathless',1.27],['buttery','Buttery, hurried',1.26],['glassy','Glassy, plain',1.03],['rounded','Rounded, patient',.84]];
 const onSite=/github\.io$|^localhost$|^127\./.test(location.hostname);
 const voices=()=>TTS?CV:onSite?KV:[['','No voice here']];
+// everyone gets a live voice of their own until all of them are taken; a repeat first tries the same voice at another pace
+let viC='',viM={};
+function vi(n){const L=voices(),k=L.length+'|'+S.npcs.map(x=>x.id+':'+x.voice).join();if(k!==viC){viC=k;viM={};const used=new Set();for(const x of S.npcs){if(muteOf(x))continue;let v=num(x.voice)%L.length;if(used.has(v)){const free=L.map((_,i)=>i).filter(i=>i&&!used.has(i));v=free.find(i=>L[i][0]===L[v][0])??free[0]??v}used.add(v);viM[x.id]=v}}return viM[n.id]??num(n.voice)%L.length}
+// what each character has ready to say: their own lines, or plain ones that suit anybody
+let LINES={};
+const extra=n=>LINES[n.id]?.name===n.name?LINES[n.id]:null, muteOf=n=>n.mute||extra(n)?.mute||'';
+const linesOf=n=>muteOf(n)?[]:(Array.isArray(n.lines)&&n.lines.length?n.lines:extra(n)?.lines||SAYINGS).filter(l=>Array.isArray(l)&&l[1]).map(l=>[String(l[0]),String(l[1])]);
 let kw=null,kid=0,kwait=new Map(),talk=0;
 // Passages recorded ahead of time, one file each, in the campaign's owner-only `voice` collection.
 // A recording belongs to its exact words: change the passage and the live voice reads it instead.
@@ -116,14 +123,14 @@ function textKey(t){t=String(t||'').replace(/\s+/g,' ').trim();let o='';for(cons
 const recorded=k=>Object.hasOwn(REC,k)&&num(REC[k])>0;
 function recording(k){if(!recs.has(k)){const p=(async()=>{const parts=await Promise.all(Array.from({length:Math.min(40,num(REC[k]))},(_,i)=>DB.doc('voice/'+k+'-'+i).get())),bin=parts.map(d=>{if(!d.exists)throw Error('missing');return atob(d.data().b)}),out=new Uint8Array(bin.reduce((n,x)=>n+x.length,0));let o=0;for(const x of bin)for(let i=0;i<x.length;i++)out[o++]=x.charCodeAt(i);return out})();p.catch(()=>recs.delete(k));recs.set(k,p);if(recs.size>12)recs.delete(recs.keys().next().value)}return recs.get(k)}
 const warm=t=>{const k=textKey(t);if(DB&&recorded(k))recording(k).catch(()=>{})};
-async function loadVoice(){try{const d=await DB.doc('voice/index').get();if(d.exists&&d.data().v&&typeof d.data().v==='object'){REC=d.data().v;render();warm(S.scene.text)}}catch{}}
+async function loadVoice(){try{const d=await DB.doc('voice/index').get();if(d.exists&&d.data().v&&typeof d.data().v==='object'){REC=d.data().v;const l=await DB.doc('voice/lines').get();if(l.exists&&l.data().v)LINES=l.data().v;viC='';render();warm(S.scene.text)}}catch{}}
 const heard=n=>recorded('npc-'+n.id);
-const talking=on=>{if(U.talk!==on){U.talk=on;render()}};
+const talking=(on,k='')=>{if(U.talk!==on||U.saying!==k){U.talk=on;U.saying=k;render()}};
 function hush(){talk++;TTS?.stop?.();self.speechSynthesis?.cancel();try{Snd.voice?.stop()}catch{}kw?.postMessage({type:'cancel'});talking(false)}
 function kokoro(){if(kw)return kw;kw=new Worker('../k/worker.js?nt=1',{type:'module'});let told=0;kw.onmessage=e=>{const m=e.data,w=kwait.get(m.id);if(m.type==='audio'){kwait.delete(m.id);w?.res(m)}else if(m.type==='error'||m.type==='cancelled'){kwait.delete(m.id);w?.rej(new Error(m.message||'cancelled'))}else if(m.type==='progress'&&!told){told=1;toast('Fetching the voices','About 60 MB, once. After that they start quickly.')}};
   kw.onerror=()=>{for(const w of kwait.values())w.rej(new Error('The voice engine could not start.'));kwait.clear();kw=null};return kw}
-async function speak(text,v=U.narr,key){text=String(text||'').trim();if(!text&&!key)return;hush();const me=talk;talking(true);
-  try{const k=key||textKey(text);
+async function speak(text,v=U.narr,key){text=String(text||'').trim();if(!text&&!key)return;const k=key||textKey(text);hush();const me=talk;talking(true,k);
+  try{
     if(DB&&recorded(k)){Snd.start();let ok=false;try{const b=await recording(k);if(me!==talk)return;const buf=await Snd.ac.decodeAudioData(b.slice().buffer);if(me!==talk)return;ok=true;await Snd.playBuf(buf)}catch{}if(ok||me!==talk||!text)return}
     await live(text.slice(0,1900),v,me)}
   finally{if(me===talk)talking(false)}}

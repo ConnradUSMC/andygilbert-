@@ -216,3 +216,6 @@ const SAMPLE = () => ({...BLANK(),
   handout:'To whoever finds the stair:\n\nDo not count the steps. It changes the number.\n\nO.',
   log:[{t:41*DAY+18*HOUR+20,s:7,k:'clue',x:'The lantern at the top of the stair is Oona\'s. Her initials are scratched inside it.',w:['npcs:n1','items:i7']},{t:41*DAY+18*HOUR,s:7,k:'story',x:'Ashkaa drank from the black well, and was poisoned for it.',w:['party:p3','places:l6'],pub:true},{t:41*DAY+17*HOUR+30,s:7,k:'promise',x:'Tobias promised Bram they would bring his son home.',w:['party:p2','npcs:n2'],pin:true,pub:true},{t:41*DAY+17*HOUR,s:7,k:'place',x:'The party reached Saltmarrow and found the harbor empty of water.',w:['places:l1'],pub:true}]
 });
+
+// lines for anyone who has none of their own
+const SAYINGS=[['Greets them','You are not from here, are you? Come in, then, and shut the door.'],['Agrees','Very well. You have my word on it.'],['Refuses','No. And I would thank you not to ask again.'],['Dodges the question','I could not say. I really could not say.'],['Warns them','If I were you, I would be gone before dark.'],['Asks for something','There is one thing you could do for me, if you are willing.'],['Cracks under pressure','All right! All right. I will tell you. Only keep your voice down.'],['Says goodbye','Go carefully. And come back in one piece.']];
