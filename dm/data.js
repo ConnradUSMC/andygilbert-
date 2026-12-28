@@ -85,7 +85,7 @@ const BUDGET = [[50,75,100],[100,150,200],[150,225,400],[250,375,500],[500,750,1
 // {name} pulls from another table
 const TABLES = {
   first:'Aldric,Brannoch,Corva,Dessa,Edrin,Fenwick,Garrow,Hesper,Isolde,Jorund,Kestrel,Lysa,Mordecai,Nerys,Osric,Petra,Quill,Rowena,Sorrel,Tamsin,Ulric,Vesna,Wystan,Yara,Zephra,Bram,Oona,Hob,Maelis,Thessaly'.split(','),
-  last:'Ashgrove,Blackwater,Copperkettle,Dunmarrow,Emberfell,Fallowmere,Greywick,Hollowell,Ironhand,Kettleburn,Longshadow,Mirefoot,Nightingale,Oakenshaw,Pellbright,Quickwater,Ravenscar,Saltmarrow,Thornbury,Underhill,Vane,Wintermoor'.split(','),
+  last:'Ashgrove,Blackwater,Copperkettle,Dunmarrow,Emberfell,Fallowmere,Greywick,Hollowell,Ironhand,Kettleburn,Longshadow,Mirefoot,Nightingale,Oakenshaw,Pellbright,Quickwater,Ravenscar,Oxmere,Thornbury,Underhill,Vane,Wintermoor'.split(','),
   name:['{first} {last}'],
   job:['ferryman','disgraced knight','apothecary','grave keeper','tax collector','retired adventurer','smuggler','court poet','midwife','bell ringer','rat catcher','cartographer','hedge witch','butcher','pilgrim','spy posing as a merchant'],
   quirk:['never finishes a sentence','counts everything aloud','smells strongly of cloves','refuses to say the word "sea"','laughs before bad news','keeps glancing at the door','talks to a bird that is not there','has ink-stained fingers','insists they have met before','wears one glove and will not say why','whistles the same four notes','treats every question as a riddle'],
@@ -159,7 +159,7 @@ const SAMPLE = () => ({...BLANK(),
   name:'The Drowned Crown', session:7, sample:true, time:41*DAY+18*HOUR+40, tension:5, purse:214, where:'l1', trail:['l5','l3','l1'],
   land:[[[2600,-800],[560,-800],[540,-60],[505,60],[430,110],[455,190],[390,250],[330,262],[318,330],[372,372],[352,450],[410,500],[395,590],[450,640],[430,760],[480,1500],[2600,1500]],[[90,190],[180,130],[275,170],[262,250],[165,285],[85,250]]],
   places:[
-   {id:'l1',name:'Saltmarrow',kind:'pier',look:'coast',x:398,y:330,known:true,text:'A harbor town with no water in its harbor. The boats lie on their sides in the mud.',note:'Half the town wants the stair filled in. The other half has already been down it.'},
+   {id:'l1',name:'Oxmere',kind:'pier',look:'coast',x:398,y:330,known:true,text:'A harbor town with no water in its harbor. The boats lie on their sides in the mud.',note:'Half the town wants the stair filled in. The other half has already been down it.'},
    {id:'l2',name:'The black stair',kind:'ruin',look:'dungeon',x:250,y:400,known:true,text:'Black steps, going down where the sea used to be.',note:'The hall below makes a sound when anyone lies.'},
    {id:'l3',name:'The Last Net',kind:'inn',look:'tavern',x:560,y:285,known:true,text:'The only inn still serving. Everyone stops talking when the door opens.',note:'Bram drinks here until he does not.'},
    {id:'l4',name:'The dark light',kind:'tower',look:'coast',x:178,y:215,known:true,text:'A lighthouse that has been dark for thirty years. It is not dark tonight.',note:'Oona lives in the lamp room. She has not aged.'},
@@ -177,7 +177,7 @@ const SAMPLE = () => ({...BLANK(),
    {id:'u1',title:'Find out where the sea went',giver:'The town council',s:7,st:'open',pub:true,text:'The tide went out four days ago and never came back.',steps:[{x:'Speak to the harbor master',d:true},{x:'Go down the black stair',d:false}]},
    {id:'u2',title:'Bring back Bram\'s son',giver:'Bram Kettleburn',s:7,st:'open',pub:true,text:'He went down the stair with a rope and a lamp. Only the rope came back.',steps:[]},
    {id:'u3',title:'Decide who wears the crown',giver:'',s:7,st:'open',pub:false,text:'It will be somebody.',steps:[]}],
-  scene:{place:'coast',weather:'rain',mood:'mystery',title:'Saltmarrow, at low tide',text:'The tide has gone out further than anyone living has seen. Past the wrecks and the weed, where there has only ever been sea, a stair of black stone goes down into the mud. At the top of it, someone has left a lantern burning.'},
+  scene:{place:'coast',weather:'rain',mood:'mystery',title:'Oxmere, at low tide',text:'The tide has gone out further than anyone living has seen. Past the wrecks and the weed, where there has only ever been sea, a stair of black stone goes down into the mud. At the top of it, someone has left a lantern burning.'},
   party:[
    {id:'p1',name:'Maren Vey',cls:'Tempest cleric',lvl:5,hp:31,max:38,tmp:0,ac:18,pp:14,dex:0,conds:[],insp:true,conc:'Bless',ds:[0,0],note:'Her god stopped answering at the coast.'},
    {id:'p2',name:'Tobias Reed',cls:'Rogue',lvl:5,hp:33,max:33,tmp:0,ac:15,pp:17,dex:4,conds:[],insp:false,conc:'',ds:[0,0],note:'Owes the Gull Street gang 300 gold.'},
@@ -189,10 +189,10 @@ const SAMPLE = () => ({...BLANK(),
    {id:'b3',title:'Follow the lantern bearer',text:'Small footprints lead away along the tideline, toward the lighthouse that has been dark for thirty years. It is not dark tonight.',note:'Oona will bargain. She wants her name back.',x:290,y:250,st:'idle',to:['b4','b5'],place:'coast',weather:'storm',mood:'mystery'},
    {id:'b4',title:'The crown speaks',text:'It sits on a throne of coral, on no head at all, and it turns to look at you.',note:'It offers Ashkaa the truth about the queen.',x:550,y:100,st:'idle',to:['b6'],place:'temple',weather:'spores',mood:'wonder'},
    {id:'b5',title:'Oona\'s bargain',text:'She holds out a hand. In it is a tooth, a coin and a key. "One each," she says. "One of you gets nothing."',note:'The key opens the crown\'s cage.',x:550,y:290,st:'idle',to:['b6'],place:'cave',weather:'clear',mood:'sorrow'},
-   {id:'b6',title:'The tide comes back',text:'All at once, every bell in Saltmarrow begins to ring. Then you hear what they are ringing for.',note:'Chase scene. The whole sea is coming, and something is riding it.',x:810,y:190,st:'idle',to:[],place:'coast',weather:'storm',mood:'battle'}],
+   {id:'b6',title:'The tide comes back',text:'All at once, every bell in Oxmere begins to ring. Then you hear what they are ringing for.',note:'Chase scene. The whole sea is coming, and something is riding it.',x:810,y:190,st:'idle',to:[],place:'coast',weather:'storm',mood:'battle'}],
   clocks:[
    {id:'c1',name:'The tide returns',n:3,of:6,every:60,then:'The sea comes back in a single wave. Go to "The tide comes back".'},
-   {id:'c2',name:'The queen\'s fleet arrives',n:2,of:8,every:360,then:'Twelve warships anchor off Saltmarrow and demand the crown.'},
+   {id:'c2',name:'The queen\'s fleet arrives',n:2,of:8,every:360,then:'Twelve warships anchor off Oxmere and demand the crown.'},
    {id:'c3',name:'Oona loses patience',n:1,of:4,every:0,then:'She offers the same bargain to the gang on Gull Street.'}],
   secrets:[
    {id:'s1',text:'The stair was not uncovered by the tide. The tide was moved to uncover the stair.',out:true},
@@ -214,7 +214,7 @@ const SAMPLE = () => ({...BLANK(),
    {id:'n4',name:'Silt',role:'The voice in the hall',look:'Never seen. The water moves when it speaks',want:'To be worn',secret:'Is the crown',mood:-3,voice:8,alive:true,at:'l2'}],
   notes:'Open with the bells. Tobias\'s player is away next week, so give him an exit.\nAsk Ashkaa what the oath actually said.',
   handout:'To whoever finds the stair:\n\nDo not count the steps. It changes the number.\n\nO.',
-  log:[{t:41*DAY+18*HOUR+20,s:7,k:'clue',x:'The lantern at the top of the stair is Oona\'s. Her initials are scratched inside it.',w:['npcs:n1','items:i7']},{t:41*DAY+18*HOUR,s:7,k:'story',x:'Ashkaa drank from the black well, and was poisoned for it.',w:['party:p3','places:l6'],pub:true},{t:41*DAY+17*HOUR+30,s:7,k:'promise',x:'Tobias promised Bram they would bring his son home.',w:['party:p2','npcs:n2'],pin:true,pub:true},{t:41*DAY+17*HOUR,s:7,k:'place',x:'The party reached Saltmarrow and found the harbor empty of water.',w:['places:l1'],pub:true}]
+  log:[{t:41*DAY+18*HOUR+20,s:7,k:'clue',x:'The lantern at the top of the stair is Oona\'s. Her initials are scratched inside it.',w:['npcs:n1','items:i7']},{t:41*DAY+18*HOUR,s:7,k:'story',x:'Ashkaa drank from the black well, and was poisoned for it.',w:['party:p3','places:l6'],pub:true},{t:41*DAY+17*HOUR+30,s:7,k:'promise',x:'Tobias promised Bram they would bring his son home.',w:['party:p2','npcs:n2'],pin:true,pub:true},{t:41*DAY+17*HOUR,s:7,k:'place',x:'The party reached Oxmere and found the harbor empty of water.',w:['places:l1'],pub:true}]
 });
 
 // lines for anyone who has none of their own
