@@ -144,10 +144,39 @@ const BLANK = () => ({
   party:[], fight:{on:false,round:0,turn:0,units:[]}, beats:[], clocks:[], secrets:[], events:[], factions:[], npcs:[], cues:CUES0.map(c=>({...c})),
   map:null, log:[], notes:'', handout:'', deck:[], table:{view:'scene',names:true},
   // a written campaign can also bring sessions, seeds, trackers, its own creatures, handouts, tables, a script and painted maps
-  about:'', acts:[], seeds:[], trackers:[], ledger:[], led:null, beasts:[], hands:[], tables:{}, book:[], pics:[]
+  about:'', acts:[], seeds:[], trackers:[], ledger:[], led:null, beasts:[], hands:[], tables:{}, book:[], pics:[],
+  // things players can hold, what they are trying to do, and where everything is
+  items:[], quests:[], places:[], land:[], trail:[], where:'', worldpic:null, purse:0, kinds:[],
+  // the people at the table: who plays whom, what they asked for, private words to them, and rolls you called for
+  seats:{}, seen:{}, inbox:[], whispers:[], calls:[], look:'letter'
 });
+const KINDS=[['story','Story'],['clue','Clue'],['promise','Promise'],['quote','Said aloud'],['choice','Choice'],['loot','Found'],['person','Someone new'],['place','Somewhere new'],['death','Death'],['world','The world'],['note','Reminder'],['fight','Fight'],['roll','Roll']];
+const FX=[['quake','Shake the ground'],['flash','Lightning'],['flicker','Lights flicker'],['heart','Heartbeat'],['drown','Water rises'],['blood','Blood'],['words','Words in the dark']];
+const CHECKS=['Perception','Insight','Investigation','Stealth','Persuasion','Deception','Intimidation','Athletics','Acrobatics','Arcana','History','Religion','Nature','Medicine','Survival','Sleight of Hand','Performance','Animal Handling','Strength save','Dexterity save','Constitution save','Intelligence save','Wisdom save','Charisma save'];
+// what characters get up to while nobody is watching; {n} is the character, {w} what they want, {p} a place
+const NEWS=['{n} has been asking about the party in {p}.','{n} was seen in {p} last night, and says it was somebody else.','{n} takes a step closer to what they want: {w}.','{n} has quarreled with someone in {p}, loudly.','{n} left something in {p}, wrapped in cloth, and has not come back for it.','{n} is packing.','{n} tells one person the truth in {p}. It is the wrong person.','{n} is waiting in {p}, and will wait all night.','{n} pays off an old debt in {p}. The coin is older than it should be.','{n} has stopped sleeping.','{n} gives up a little. Then they remember why: {w}.','A door in {p} is open that is never open. {n} was the last one through it.'];
 const SAMPLE = () => ({...BLANK(),
-  name:'The Drowned Crown', session:7, sample:true, time:41*DAY+18*HOUR+40, tension:5,
+  name:'The Drowned Crown', session:7, sample:true, time:41*DAY+18*HOUR+40, tension:5, purse:214, where:'l1', trail:['l5','l3','l1'],
+  land:[[[2600,-800],[560,-800],[540,-60],[505,60],[430,110],[455,190],[390,250],[330,262],[318,330],[372,372],[352,450],[410,500],[395,590],[450,640],[430,760],[480,1500],[2600,1500]],[[90,190],[180,130],[275,170],[262,250],[165,285],[85,250]]],
+  places:[
+   {id:'l1',name:'Saltmarrow',kind:'pier',look:'coast',x:398,y:330,known:true,text:'A harbor town with no water in its harbor. The boats lie on their sides in the mud.',note:'Half the town wants the stair filled in. The other half has already been down it.'},
+   {id:'l2',name:'The black stair',kind:'ruin',look:'dungeon',x:250,y:400,known:true,text:'Black steps, going down where the sea used to be.',note:'The hall below makes a sound when anyone lies.'},
+   {id:'l3',name:'The Last Net',kind:'inn',look:'tavern',x:560,y:285,known:true,text:'The only inn still serving. Everyone stops talking when the door opens.',note:'Bram drinks here until he does not.'},
+   {id:'l4',name:'The dark light',kind:'tower',look:'coast',x:178,y:215,known:true,text:'A lighthouse that has been dark for thirty years. It is not dark tonight.',note:'Oona lives in the lamp room. She has not aged.'},
+   {id:'l5',name:'Harl Abbey',kind:'church',look:'temple',x:790,y:200,known:true,text:'Quiet, gray and full of bells.',note:'The tide-singers meet in the crypt.'},
+   {id:'l6',name:'The black well',kind:'marsh',look:'swamp',x:640,y:520,known:false,text:'A well in the reeds, with its bucket still swinging.',note:'It connects to the drowned hall. So does everything.'}],
+  items:[
+   {id:'i1',name:'Coral-hilted dagger',art:'dagger',tint:'sea',who:'p2',s:6,text:'The blade is always wet. It never rusts.',hid:'It is one tooth of the crown. Within a mile of the drowned hall it counts as a +1 weapon.'},
+   {id:'i2',name:'A journal that writes back',art:'book',tint:'leather',who:'p4',s:5,text:'Whatever you write, there is an answer under it by morning. The hand is not yours.',hid:'The last person to wear the crown is writing the answers.'},
+   {id:'i3',name:'Healing draught',art:'potion',tint:'blood',who:'party',qty:3,s:6,text:'Drink it to regain 2d4+2 hit points.',hid:''},
+   {id:'i4',name:'Oath medal',art:'amulet',tint:'silver',who:'p3',s:1,text:'Given by the queen\'s own hand. It is warm when you speak her name.',hid:'She can hear what is said near it.'},
+   {id:'i5',name:'The key in Oona\'s hand',art:'key',tint:'iron',who:'',s:7,from:'Oona\'s bargain',text:'Small, black and very cold.',hid:'It opens the cage around the crown.'},
+   {id:'i6',name:'Tide bell',art:'bell',tint:'brass',who:'',s:7,from:'The drowned hall, under the third torch',uses:3,of:3,text:'It makes no sound that you can hear.',hid:'Ring it to hold the water back for one minute. When the third charge is gone, the tide remembers it.'},
+   {id:'i7',name:'Lantern from the stair',art:'lantern',tint:'brass',who:'p1',s:7,text:'Someone left it burning for you.',hid:'It only goes out near a lie.'}],
+  quests:[
+   {id:'u1',title:'Find out where the sea went',giver:'The town council',s:7,st:'open',pub:true,text:'The tide went out four days ago and never came back.',steps:[{x:'Speak to the harbor master',d:true},{x:'Go down the black stair',d:false}]},
+   {id:'u2',title:'Bring back Bram\'s son',giver:'Bram Kettleburn',s:7,st:'open',pub:true,text:'He went down the stair with a rope and a lamp. Only the rope came back.',steps:[]},
+   {id:'u3',title:'Decide who wears the crown',giver:'',s:7,st:'open',pub:false,text:'It will be somebody.',steps:[]}],
   scene:{place:'coast',weather:'rain',mood:'mystery',title:'Saltmarrow, at low tide',text:'The tide has gone out further than anyone living has seen. Past the wrecks and the weed, where there has only ever been sea, a stair of black stone goes down into the mud. At the top of it, someone has left a lantern burning.'},
   party:[
    {id:'p1',name:'Maren Vey',cls:'Tempest cleric',lvl:5,hp:31,max:38,tmp:0,ac:18,pp:14,dex:0,conds:[],insp:true,conc:'Bless',ds:[0,0],note:'Her god stopped answering at the coast.'},
@@ -179,11 +208,11 @@ const SAMPLE = () => ({...BLANK(),
    {id:'f2',name:'Gull Street gang',goal:'Strip the drowned hall for silver',power:2,rep:-2},
    {id:'f3',name:'The tide-singers',goal:'Keep the stair covered, forever',power:3,rep:1}],
   npcs:[
-   {id:'n1',name:'Oona of the Light',role:'Lighthouse keeper',look:'A girl of about twelve, in a coat made for a grown man',want:'Her name back from the crown',secret:'Made the bargain herself, thirty years ago',mood:1,voice:3,alive:true},
-   {id:'n2',name:'Bram Kettleburn',role:'Harbor master',look:'Broad, soaked, has not slept',want:'His son, who went down the stair',secret:'Sold the gang the tide tables',mood:2,voice:0,alive:true},
-   {id:'n3',name:'Captain Ilse Vane',role:'The queen\'s fleet',look:'Immaculate uniform, one glove',want:'To finish this without burning the town',secret:'Would desert if anyone gave her a reason',mood:-2,voice:4,alive:true},
-   {id:'n4',name:'Silt',role:'The voice in the hall',look:'Never seen. The water moves when it speaks',want:'To be worn',secret:'Is the crown',mood:-3,voice:8,alive:true}],
+   {id:'n1',name:'Oona of the Light',role:'Lighthouse keeper',look:'A girl of about twelve, in a coat made for a grown man',want:'Her name back from the crown',secret:'Made the bargain herself, thirty years ago',mood:1,voice:3,alive:true,at:'l4'},
+   {id:'n2',name:'Bram Kettleburn',role:'Harbor master',look:'Broad, soaked, has not slept',want:'His son, who went down the stair',secret:'Sold the gang the tide tables',mood:2,voice:0,alive:true,at:'l1'},
+   {id:'n3',name:'Captain Ilse Vane',role:'The queen\'s fleet',look:'Immaculate uniform, one glove',want:'To finish this without burning the town',secret:'Would desert if anyone gave her a reason',mood:-2,voice:4,alive:true,at:'l3'},
+   {id:'n4',name:'Silt',role:'The voice in the hall',look:'Never seen. The water moves when it speaks',want:'To be worn',secret:'Is the crown',mood:-3,voice:8,alive:true,at:'l2'}],
   notes:'Open with the bells. Tobias\'s player is away next week, so give him an exit.\nAsk Ashkaa what the oath actually said.',
   handout:'To whoever finds the stair:\n\nDo not count the steps. It changes the number.\n\nO.',
-  log:[{t:41*DAY+17*HOUR,k:'story',x:'The party reached Saltmarrow and found the harbor empty of water.'},{t:41*DAY+18*HOUR,k:'story',x:'Ashkaa drank from the black well, and was poisoned for it.'}]
+  log:[{t:41*DAY+18*HOUR+20,s:7,k:'clue',x:'The lantern at the top of the stair is Oona\'s. Her initials are scratched inside it.',w:['npcs:n1','items:i7']},{t:41*DAY+18*HOUR,s:7,k:'story',x:'Ashkaa drank from the black well, and was poisoned for it.',w:['party:p3','places:l6'],pub:true},{t:41*DAY+17*HOUR+30,s:7,k:'promise',x:'Tobias promised Bram they would bring his son home.',w:['party:p2','npcs:n2'],pin:true,pub:true},{t:41*DAY+17*HOUR,s:7,k:'place',x:'The party reached Saltmarrow and found the harbor empty of water.',w:['places:l1'],pub:true}]
 });

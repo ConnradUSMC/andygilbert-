@@ -19,7 +19,17 @@ An Audible-style iPhone web app that reads your books aloud with voices that run
 ## Dungeon master HUD
 **Open it:** https://connradusmc.github.io/andygilbert-/dm/
 
-A control screen for running a fifth-edition campaign: a live painted scene with weather, music and effects, initiative and monsters, 3D dice, a branching story board, clocks and scheduled events, a cast with voices, a fogged battle map, and a separate player screen (`/dm/#player`). A campaign file can also bring its own sessions, script, creatures, handouts, painted maps and a log of planted clues. The campaign is saved in the browser; use Menu to save it to a file. On claude.ai the same files can also ask Claude for scenes and share the player screen live.
+A control room for running a fifth-edition campaign.
+
+- **Tonight** walks through the session: the words to read, what only you know, who is here, what they could find, and what can happen next.
+- **Journal** logs any event with its time, place, people and objects, and can share entries with the players.
+- **Objects** are drawn, given to a hero or the party, used, passed on, and hold a truth you reveal when you like. Letters and handouts work the same way.
+- **World** is a map with places, the people in them, quests, factions, and what they do while nobody is watching.
+- Also: initiative and monsters, a fogged battle map, 3D dice, a branching story board, set pieces, screen effects, music and sound.
+
+Player views: `/dm/#player` is the big screen, `/dm/#me` is one player's own page with their pack, journal, dice and notes. Here they work in other windows of the same browser. On claude.ai the same files let players join from their own phones.
+
+The campaign is saved in the browser; use Menu to save it to a file.
 
 ## Credits
 - Voices: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0), run with [kokoro-js](https://github.com/hexgrad/kokoro) and ONNX Runtime Web.

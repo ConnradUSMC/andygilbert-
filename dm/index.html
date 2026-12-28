@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Dungeon master HUD</title>
-<meta name="claude:search" content="A dungeon master's control screen for running a fantasy tabletop campaign, like a digital DM screen. Steer a painted live scene with weather, time, music and effects; run initiative and monsters, roll 3D dice, branch the story, voice characters, reveal a fogged battle map, and send a separate view to players. Deep oxblood with bone lettering and a teal accent. Opens on a sample campaign until you load your own, and can hold a full session script, a log of planted clues, trackers and handouts.">
+<meta name="claude:search" content="A dungeon master's control room for a fantasy tabletop campaign. A guide for tonight shows what to read, who is there and what can happen next. Log any event in a tagged journal, hand objects and letters to single players, map the world, track quests and run fights with 3D dice. Players join on their phones with their own pack, journal and dice, and a big screen shows scenes, reveals and effects. Deep oxblood with bone lettering and a teal accent. Opens on a sample campaign until you load your own.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Grenze+Gotisch:wght@500;700&display=swap">
@@ -15,7 +15,7 @@
   <section id="stage"><canvas id="scene" aria-hidden="true"></canvas><div id="stageui"></div></section>
   <aside id="party" aria-label="Party"></aside>
   <div id="mid"><nav id="tabs" aria-label="Sections"></nav><main id="view"></main></div>
-  <aside id="pulse" aria-label="Story pressure"></aside>
+  <aside id="pulse" aria-label="Time and pressure"></aside>
   <footer id="dock" aria-label="Dice"></footer>
 </div>
 <div id="player" hidden></div>
@@ -23,14 +23,17 @@
 <div id="readout" role="status" aria-live="polite"></div>
 <div id="toasts" role="status" aria-live="polite"></div>
 <dialog id="dlg"></dialog>
-<dialog id="pal"><input id="palq" type="search" placeholder="Find a rule, monster, character, cue or beat" autocomplete="off" aria-label="Search everything"><div id="pall"></div></dialog>
+<dialog id="pal"><input id="palq" type="search" placeholder="Find a character, object, place, rule or monster" autocomplete="off" aria-label="Search everything"><div id="pall"></div></dialog>
 <input type="file" id="imp" accept=".json,application/json" hidden>
 <script src="data.js"></script>
+<script src="art.js"></script>
 <script src="scene.js"></script>
 <script src="sound.js"></script>
 <script src="map.js"></script>
 <script src="dice3d.js"></script>
 <script src="app.js"></script>
+<script src="world.js"></script>
+<script src="player.js"></script>
 <script src="views.js"></script>
 <script src="three.min.js" async></script>
 </body>

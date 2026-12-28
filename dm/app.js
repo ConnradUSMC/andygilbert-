@@ -4,19 +4,25 @@ const num=(v,d=0)=>Number.isFinite(+v)?+v:d, clamp=(v,a,b)=>Math.max(a,Math.min(
 const store={get(k,d){try{const v=localStorage.getItem('dmhud.'+k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem('dmhud.'+k,JSON.stringify(v))}catch{}}};
 
 function tidy(o){ // make a loaded campaign complete and safe to draw
-  const b=BLANK(),s={...b,...(o&&typeof o==='object'?o:{})};for(const k of ['party','beats','clocks','secrets','events','factions','npcs','cues','log','deck','acts','seeds','trackers','ledger','beasts','hands','book','pics'])if(!Array.isArray(s[k]))s[k]=b[k];
+  const b=BLANK(),s={...b,...(o&&typeof o==='object'?o:{})};for(const k of ['party','beats','clocks','secrets','events','factions','npcs','cues','log','deck','acts','seeds','trackers','ledger','beasts','hands','book','pics','items','quests','places','land','trail','kinds','inbox','whispers','calls'])if(!Array.isArray(s[k]))s[k]=b[k];
+  for(const k of ['seats','seen'])if(!s[k]||typeof s[k]!=='object'||Array.isArray(s[k]))s[k]={};
   s.scene={...b.scene,...s.scene};s.fight={...b.fight,...s.fight};if(!Array.isArray(s.fight.units))s.fight.units=[];s.table={...b.table,...s.table};s.time=num(s.time,b.time);s.tension=clamp(num(s.tension),0,10);
   s.party=s.party.map(p=>({conds:[],ds:[0,0],tmp:0,...p,hp:num(p.hp),max:num(p.max,1),lvl:clamp(num(p.lvl,1),1,20),ac:num(p.ac,10),pp:num(p.pp,10),dex:num(p.dex)}));
   s.beats=s.beats.map(x=>({st:'idle',...x,to:Array.isArray(x.to)?x.to:[],x:num(x.x),y:num(x.y)}));s.clocks=s.clocks.map(c=>({...c,n:num(c.n),of:clamp(num(c.of,6),2,12),every:num(c.every)}));
   s.beasts=s.beasts.filter(b=>b&&b.name).map(b=>({cr:'0',spd:'30 ft',hd:'1d8',trait:'',...b,name:String(b.name),xp:num(b.xp),ac:num(b.ac,10),hp:num(b.hp,1),dex:num(b.dex),leg:num(b.leg),atk:(Array.isArray(b.atk)?b.atk:[]).map(a=>({n:String(a.n||'Attack'),hit:a.hit==null?null:num(a.hit),dmg:String(a.dmg||'0'),note:String(a.note||'')}))}));
   s.trackers=s.trackers.map(t=>({...t,n:num(t.n),of:clamp(num(t.of),0,12)}));s.acts=s.acts.filter(a=>a&&num(a.n)).map(a=>({dcs:[],todo:[],...a,n:num(a.n)}));if(!s.tables||typeof s.tables!=='object')s.tables={};
   if(s.map&&!(typeof s.map.cells==='string'&&s.map.cells.length===MW*MH&&typeof s.map.fog==='string'&&s.map.fog.length===MW*MH))s.map=null;
-  for(const k of ['party','beats','clocks','secrets','events','factions','npcs','cues','seeds','trackers','ledger','hands','book','pics'])s[k].forEach(x=>x.id=String(x.id||uid()).replace(/[^\w-]/g,''));return s}
+  s.items=s.items.filter(Boolean).map(i=>({art:'mystery',tint:'brass',who:'',text:'',hid:'',out:false,s:0,from:'',...i,name:String(i.name||'Something'),qty:Math.max(0,num(i.qty,1)),uses:num(i.uses),of:clamp(num(i.of),0,99),img:okImg(i.img)?i.img:''}));
+  s.quests=s.quests.filter(Boolean).map(q=>({text:'',giver:'',st:'open',pub:false,...q,title:String(q.title||'A quest'),steps:(Array.isArray(q.steps)?q.steps:[]).map(x=>({x:String(x.x||''),d:!!x.d}))}));
+  s.places=s.places.filter(Boolean).map(l=>({kind:'town',look:'',text:'',note:'',known:false,...l,name:String(l.name||'Somewhere'),x:clamp(num(l.x,500),30,970),y:clamp(num(l.y,355),70,680)}));
+  s.land=s.land.filter(Array.isArray).map(l=>l.filter(Array.isArray).map(q=>[num(q[0]),num(q[1])]));s.purse=num(s.purse);s.log=s.log.filter(l=>l&&l.x!=null).map(l=>({...l,k:l.k==='faction'?'world':String(l.k||'note'),w:Array.isArray(l.w)?l.w.map(String):[]}));
+  s.calls=s.calls.filter(Boolean).map(c=>({...c,who:Array.isArray(c.who)?c.who:[],res:c.res||{}}));s.whispers=s.whispers.filter(w=>w&&Array.isArray(w.to));s.hands=s.hands.filter(Boolean).map(h=>({look:'letter',...h,to:Array.isArray(h.to)?h.to:[]}));
+  for(const k of ['party','beats','clocks','secrets','events','factions','npcs','cues','seeds','trackers','ledger','hands','book','pics','items','quests','places','log','whispers','calls','inbox'])s[k].forEach(x=>x.id=String(x.id||uid()).replace(/[^\w-]/g,''));return s}
 let S=tidy(store.get('state',null)||SAMPLE()), rev=store.get('rev',0);
 // the script and painted maps are large and rarely change, so they are kept apart from the rest and never sent to players
 let BOOK=store.get('book',{}), PICS=store.get('pics',{});
-const U={tab:'direct',adv:0,secret:false,sel:null,npc:null,tool:'move',link:null,out:null,fate:null,gen:[],amt:{},busy:false,narr:0,ask:'',target:'',act:null,doc:null,ch:0,q:'',...store.get('ui',{})};U.busy=false;U.link=null;
-const saveUI=()=>{const {tab,adv,secret,narr,ask,tool,doc,ch}=U;store.set('ui',{tab,adv,secret,narr,ask,tool,doc,ch})};
+const U={tab:'run',adv:0,secret:false,sel:null,npc:null,tool:'move',link:null,out:null,fate:null,gen:[],amt:{},busy:false,narr:0,ask:'',target:'',act:null,doc:null,ch:0,q:'',jf:{},d:{},knock:{},pnotes:{},hello:false,...store.get('ui',{})};U.busy=false;U.link=null;
+const saveUI=()=>{const {tab,adv,secret,narr,ask,tool,doc,ch,hello,paintw}=U;store.set('ui',{tab,adv,secret,narr,ask,tool,doc,ch,hello,paintw})};
 
 /* ---------- saving, undo, and the players' copy ---------- */
 let undo=[],DB=null,Ask=null,TTS=null,Down=null,dbReady=false,saveT=0,sent={},writing=false,again=false;
@@ -30,20 +36,58 @@ async function flush(){store.set('state',S);store.set('rev',rev);if(!DB||!dbRead
   catch(e){if(!flush.told){flush.told=1;toast('Not saved online','Your campaign is still saved in this browser.')}}
   writing=false;if(again){again=false;flush()}}
 addEventListener('pagehide',()=>{store.set('state',S);store.set('rev',rev)});
-let pubT=0,pubLast='',pubBusy=false,lastRoll=null;
-function table(){const t=S.table,f=S.fight,m=S.map,cur=f.units[f.turn];
-  return{view:t.view,scene:{place:S.scene.place,weather:S.scene.weather,mood:S.scene.mood,title:S.scene.title,text:S.scene.text,hour:S.time%DAY/60,tension:S.tension,dark:!!S.dark},
+let pubT=0,lastRoll=null,lastFx=null;
+// Every screen talks through small documents: table/now (what everyone sees), table/world (what the party knows),
+// packs/<player> (for that player alone) and seats/<player> (what that player sends back).
+const Net={out:{},busy:{},subs:[],
+  send(p,d){const j=JSON.stringify(d);if(this.out[p]===j)return;this.out[p]=j;store.set('net/'+p,d);chan?.postMessage({p,j});if(DB&&(dbReady||PLAYER))this.pump(p)},
+  async pump(p){if(this.busy[p])return;this.busy[p]=1;let j;try{do{j=this.out[p];await DB.doc(p).set(JSON.parse(j))}while(j!==this.out[p]&&this.out[p])}catch(e){this.out[p]='';this.err?.(e);if(!PLAYER)setTimeout(publish,6000)}this.busy[p]=0},
+  on(p,cb){const d=store.get('net/'+p,null);if(d&&!p.endsWith('/'))cb(d);this.subs.push([p,cb])},
+  got(p,j){if(DB)return;for(const [q,cb] of this.subs)if(q===p||q.endsWith('/')&&p.startsWith(q))try{cb(JSON.parse(j),p.split('/').pop())}catch(e){console.error(e)}}};
+if(chan)chan.onmessage=e=>{if(e.data?.p)Net.got(e.data.p,e.data.j)};
+addEventListener('storage',e=>{if(e.key?.startsWith('dmhud.net/')&&e.newValue&&!chan)Net.got(e.key.slice(10),e.newValue)});
+const pubItem=i=>({id:i.id,name:i.name,art:i.art,tint:i.tint,img:i.img||'',qty:i.qty,uses:i.uses,of:i.of,text:i.text,...(i.out&&i.hid?{truth:i.hid}:{})}); // the hidden truth is only sent once it is revealed
+const heroName=id=>id==='party'?'The party':S.party.find(p=>p.id===id)?.name||'';
+const openCall=()=>S.calls.find(c=>c.on);
+function table(){const t=S.table,f=S.fight,m=S.map,cur=f.units[f.turn],c=openCall(),it=t.view==='item'&&S.items.find(i=>i.id===t.item);
+  return{view:it||t.view!=='item'?t.view:'scene',scene:{place:S.scene.place,weather:S.scene.weather,mood:S.scene.mood,title:S.scene.title,text:S.scene.text,hour:S.time%DAY/60,tension:S.tension,dark:!!S.dark},
     init:f.on&&t.names?f.units.filter(u=>!u.hide&&!(u.side==='foe'&&u.hp<=0)).map(u=>({n:shown(u),cur:u===cur})):[],
     // hidden parts of the map are never sent
     map:t.view==='map'&&m?{cells:[...m.cells].map((c,i)=>m.fog[i]==='1'?c:'#').join(''),fog:m.fog,tokens:m.tokens.filter(k=>!k.hide&&m.fog[k.y*MW+k.x]==='1').map(k=>({x:k.x,y:k.y,tag:k.tag,side:k.side,big:k.big||1}))}:null,
-    hand:t.view==='handout'?S.handout:'',roll:lastRoll}}
-function publish(){if(PLAYER)return;clearTimeout(pubT);pubT=setTimeout(async()=>{const d=table(),j=JSON.stringify(d);if(j===pubLast)return;pubLast=j;store.set('table',d);chan?.postMessage(d);if(overlay)drawPlayer(d);
-  if(DB&&dbReady){if(pubBusy){pubLast='';publish();return}pubBusy=true;try{await DB.doc('table/now').set(JSON.parse(j))}catch{}pubBusy=false}},120)}
+    hand:t.view==='handout'?S.handout:'',look:t.view==='handout'?S.look||'letter':'',item:it?pubItem(it):null,to:it?heroName(t.to):'',call:c?{label:c.label,who:c.who.length>=S.party.length?'Everyone':c.who.map(heroName).join(' and ')}:null,fx:lastFx,roll:lastRoll}}
+function worldDoc(){const known=S.places.filter(p=>p.known),ok=id=>known.some(p=>p.id===id);
+  return slim({name:S.name,time:S.time,purse:S.purse,heroes:S.party.map(p=>({id:p.id,name:p.name,cls:p.cls||''})),items:S.items.filter(i=>i.who==='party').map(pubItem),
+    quests:S.quests.filter(q=>q.pub).map(q=>({id:q.id,title:q.title,text:q.text,giver:q.giver,st:q.st,steps:q.steps})),journal:S.log.filter(l=>l.pub).slice(0,80).map(l=>({id:l.id,t:l.t,s:l.s||0,k:l.k,x:l.x})),
+    places:known.map(p=>({id:p.id,name:p.name,kind:p.kind,x:p.x,y:p.y,text:p.text})),land:S.land,here:ok(S.where)?S.where:'',trail:S.trail.filter(ok)})}
+function packFor(id){const p=S.party.find(p=>p.id===S.seats[id]?.hero);if(!p)return{hero:null};const mine=l=>l.to.includes(p.id)||l.to.includes('all');
+  return slim({hero:{id:p.id,name:p.name,cls:p.cls||'',lvl:p.lvl,hp:p.hp,max:p.max,tmp:p.tmp,ac:p.ac,pp:p.pp,conds:p.conds.map(c=>c.n),insp:!!p.insp,conc:p.conc||'',gold:num(p.gold)},items:S.items.filter(i=>i.who===p.id).map(pubItem),
+    letters:S.hands.filter(mine).map(h=>({id:h.id,title:h.pub||'Something to read',text:h.text,look:h.look})),whispers:S.whispers.filter(mine).slice(0,30).map(w=>({id:w.id,x:w.x,t:w.t})),
+    calls:S.calls.filter(c=>c.on&&c.who.includes(p.id)&&c.res[p.id]==null).map(c=>({id:c.id,label:c.label,adv:num(c.adv)}))})}
+// a shared document holds 256 KB, so added pictures are the first thing to go
+function slim(d){if(JSON.stringify(d).length>230000)d.items.forEach(i=>i.img='');return d}
+function publish(){if(PLAYER)return;clearTimeout(pubT);pubT=setTimeout(()=>{Net.send('table/now',table());Net.send('table/world',worldDoc());for(const u in S.seats)Net.send('packs/'+u,packFor(u));if(overlay)drawPlayer(table())},120)}
+
+/* ---------- what players send back ---------- */
+const cut=(v,n=400)=>String(v??'').slice(0,n);
+function seat(d,id){if(PLAYER||!d||typeof d!=='object'||!id)return;const want=cut(d.hero,40),have=S.seats[id];U.names={...U.names,[id]:cut(d.name,40)};
+  if(!want)return;if(have?.hero!==want){if(have?.no===want)return;const h=S.party.find(p=>p.id===want);if(!h)return;if(!DB||id===U.uid){S.seats[id]={hero:want};save();render()}else{if(U.knock[id]?.hero!==want){U.knock[id]={hero:want};toast((U.names[id]||'Someone')+' wants to play '+h.name,'Let them in from Tonight or Players.');Snd.sting('door');render()}return}}
+  U.pnotes[want]=cut(d.notes,6000);const h=S.party.find(p=>p.id===want);if(!h)return;const seen=num(S.seen[id]),fresh=(Array.isArray(d.out)?d.out:[]).filter(m=>m&&num(m.n)>seen).sort((a,b)=>num(a.n)-num(b.n)).slice(-20);if(!fresh.length)return;
+  for(const m of fresh){S.seen[id]=num(m.n);if(m.k==='roll'){const tot=clamp(Math.round(num(m.r)),-999,9999),lab=cut(m.l,80)||'a roll',c=S.calls.find(c=>c.id===m.call&&c.on&&c.who.includes(h.id));if(c)c.res[h.id]=tot;log(`${h.name}, ${lab}: ${tot}  (${cut(m.x,120)})`,'roll');U.last=h.name+': '+tot;if(!m.hush)lastRoll={n:tot,l:h.name+', '+lab,id:Date.now()};
+      toast(h.name+' rolled '+tot,lab+(c&&num(c.dc)?tot>=num(c.dc)?'. That beats '+num(c.dc)+'.':'. They needed '+num(c.dc)+'.':''));Snd.sting('dice')}
+    else if(['say','use','look','give'].includes(m.k)){const it=S.items.find(i=>i.id===m.item&&(i.who===h.id||i.who==='party'));if(m.k!=='say'&&!it)continue;S.inbox.unshift({id:uid(),k:m.k,from:h.id,x:cut(m.x),item:it?.id||'',to:S.party.some(p=>p.id===m.to)?m.to:'',t:S.time});if(S.inbox.length>60)S.inbox.length=60;toast(h.name,inboxText(S.inbox[0]));Snd.sting('bell')}}
+  save();render()}
+const inboxText=m=>{const i=S.items.find(i=>i.id===m.item)?.name||'something';return m.k==='use'?`uses ${i}${m.x?': '+m.x:''}`:m.k==='look'?`takes a closer look at ${i}${m.x?': '+m.x:''}`:m.k==='give'?`wants to give ${i} to ${heroName(m.to)||'the party'}`:m.x};
 
 /* ---------- log and notices ---------- */
 const clockText=t=>{const m=((t%DAY)+DAY)%DAY;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}, dayOf=t=>Math.floor(t/DAY);
-function log(x,k='note'){S.log.unshift({t:S.time,k,x});if(S.log.length>400)S.log.length=400}
-function toast(b,x=''){const d=document.createElement('div');d.className='toast';d.onclick=()=>d.remove();const h=document.createElement('b');h.textContent=b;d.append(h,x);$('#toasts').append(d);setTimeout(()=>d.remove(),6500);while($('#toasts').children.length>4)$('#toasts').firstChild.remove()}
+// names mentioned in an entry become tags, so any character, object or place can show its own history
+const TITLES=/^(the|old|a|an|captain|mayor|sister|brother|mother|father|elder|king|queen|lord|lady|sir|dame|master|nobody)$/i;
+function nameOf(n){n=String(n||'').trim();const w=n.split(/\s+/).find(w=>w.length>3&&!TITLES.test(w));return w&&/^\p{Lu}/u.test(w)?w:n}
+function tagsIn(x){const o=[];for(const k of ['party','npcs','items','places'])for(const e of S[k]){const full=String(e.name||''),short=k==='items'||k==='places'?full:nameOf(full);if(full&&(x.includes(full)||short.length>3&&new RegExp('(^|[^\\p{L}])'+short.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^\\p{L}])','u').test(x)))o.push(k+':'+e.id)}return o.slice(0,12)}
+function log(x,k='note',o={}){x=String(x);const e={id:uid(),t:S.time,s:num(S.session),k,x,w:[...new Set([...(o.w||[]),...(k==='roll'?[]:tagsIn(x))])]};if(o.pub)e.pub=true;if(o.pin)e.pin=true;S.log.unshift(e);trimLog();return e}
+// the journal is one saved document, so when it grows very long the oldest dice rolls go first, then old fights
+function trimLog(){let r=0;S.log=S.log.filter(l=>l.k!=='roll'||l.pin||++r<=80);if(S.log.length%20===0&&JSON.stringify(S.log).length>210000)for(const k of ['roll','fight','world'])while(JSON.stringify(S.log).length>200000){const i=S.log.findLastIndex(l=>l.k===k&&!l.pin);if(i<0)break;S.log.splice(Math.max(0,i-20),21)}}
+function toast(b,x=''){const d=document.createElement('div');d.className='toast';d.onclick=()=>d.remove();const h=document.createElement('b');h.textContent=b;d.append(h,x);$('#toasts').append(d);setTimeout(()=>d.remove(),PLAYER?3200:6500);while($('#toasts').children.length>4)$('#toasts').firstChild.remove()}
 
 /* ---------- dice ---------- */
 function rollExpr(ex,adv=0,crit=false){ex=String(ex).toLowerCase().replace(/\s/g,'');const re=/([+-]?)(?:(\d*)d(\d+|%)(?:k([hl])(\d+))?|(\d+))/y;let tot=0,dice=[],i=0,m,parts=[];
@@ -79,8 +123,9 @@ function tick(c,n=1){const was=c.n;c.n=clamp(c.n+n,0,c.of);if(c.n===c.of&&was<c.
 function advance(min){const a=S.time,b=a+min;S.time=b;for(const c of S.clocks)if(c.every>0){const n=Math.floor(b/c.every)-Math.floor(a/c.every);if(n>0&&c.n<c.of)tick(c,n)}
   for(const e of S.events)if(!e.done&&e.at<=b){e.done=true;log(e.text,'story');toast('It is time',e.text)}
   for(let d=dayOf(a);d<dayOf(b)&&d<dayOf(a)+14;d++)S.factions.forEach(factionTurn)}
-function factionTurn(f){const r=die(6)+num(f.power),w=r>=9?'makes a major move':r>=6?'gains ground':r>=4?'is held up':'suffers a setback';if(r>=9)f.power=Math.min(6,num(f.power)+1);if(r<4)f.power=Math.max(0,num(f.power)-1);log(`${f.name} ${w}. Goal: ${f.goal}`,'faction')}
-function goLive(b){S.beats.forEach(x=>{if(x.st==='live')x.st='done'});b.st='live';Object.assign(S.scene,{title:b.show||b.title,text:b.text,place:b.place||S.scene.place,weather:b.weather||S.scene.weather,mood:b.mood||S.scene.mood});log('Scene: '+b.title,'story')}
+function factionTurn(f){const r=die(6)+num(f.power),w=r>=9?'makes a major move':r>=6?'gains ground':r>=4?'is held up':'suffers a setback';if(r>=9)f.power=Math.min(6,num(f.power)+1);if(r<4)f.power=Math.max(0,num(f.power)-1);log(`${f.name} ${w}. Goal: ${f.goal}`,'world')}
+function goLive(b){S.beats.forEach(x=>{if(x.st==='live')x.st='done'});b.st='live';Object.assign(S.scene,{title:b.show||b.title,text:b.text,place:b.place||S.scene.place,weather:b.weather||S.scene.weather,mood:b.mood||S.scene.mood});log('Scene: '+b.title,'story');if(b.at&&S.places.some(p=>p.id===b.at)&&S.where!==b.at)arrive(b.at);S.table.view=S.table.view==='item'||S.table.view==='handout'?'scene':S.table.view}
+function arrive(id){S.where=id;S.trail=[...S.trail.filter((x,i,a)=>i>=a.length-7),id];const p=S.places.find(p=>p.id===id);if(p)p.known=true}
 function fireCue(c){if(c.place)S.scene.place=c.place;if(c.weather)S.scene.weather=c.weather;if(c.mood)S.scene.mood=c.mood;if(c.text)S.scene.text=c.text;if(c.lamp)S.dark=c.lamp!=='lit';S.tension=clamp(S.tension+num(c.ten),0,10);if(c.sting){Snd.sting(c.sting);if(c.sting==='thunder'||c.sting==='roar')view?.thunder()}log('Cue: '+c.name,'story')}
 
 /* ---------- combat ---------- */
@@ -114,12 +159,12 @@ Current scene: ${S.scene.title} (${S.scene.place}, ${S.scene.weather}). ${S.scen
 Party:\n${L(S.party.map(p=>`${p.name}, level ${p.lvl} ${p.cls}, ${p.hp}/${p.max} HP. ${p.note||''}`))}
 ${S.about?'The truth of the campaign: '+S.about+'\n':''}${actOf(S.session)?`This session: ${actOf(S.session).title}. ${actOf(S.session).sum||''}\nPlayers must not learn yet: ${actOf(S.session).hide||'nothing listed'}\n`:''}${S.trackers.length?'Trackers: '+S.trackers.map(t=>`${t.name} ${t.n}${t.of?'/'+t.of:''}`).join(', ')+'\n':''}Story beats:\n${L(S.beats.filter(inPlay).map(b=>`[${b.st}] ${b.title}: ${b.note||b.text}`))}
 Characters:\n${L(S.npcs.filter(n=>!Array.isArray(n.ss)||n.ss.includes(num(S.session))).map(n=>`${n.name}, ${n.role}. Wants: ${n.want}. Secret: ${n.secret}. Attitude ${n.mood} of 5.`))}
-${S.seeds.length?'Seeds planted, with the exact words used:\n'+L(S.seeds.filter(x=>x.done).map(x=>`${x.title}: ${x.said||x.text}`))+'\n':''}Clocks:\n${L(S.clocks.filter(inPlay).map(c=>`${c.name} ${c.n}/${c.of}. When full: ${c.then}`))}
+${S.seeds.length?'Seeds planted, with the exact words used:\n'+L(S.seeds.filter(x=>x.done).map(x=>`${x.title}: ${x.said||x.text}`))+'\n':''}${S.places.length?`The party is at ${S.places.find(p=>p.id===S.where)?.name||'no marked place'}. Places:\n${L(S.places.map(p=>`${p.name}: ${p.note||p.text}`))}\n`:''}${S.items.length?`Objects:\n${L(S.items.filter(i=>i.who||num(i.s)===num(S.session)).map(i=>`${i.name}, ${i.who?'held by '+heroName(i.who):'not found yet'}. ${i.text}${i.hid?' Hidden truth: '+i.hid:''}`))}\n`:''}${S.quests.length?`Quests:\n${L(S.quests.filter(q=>q.st==='open').map(q=>q.title+(q.pub?'':' (players do not know)')))}\n`:''}Clocks:\n${L(S.clocks.filter(inPlay).map(c=>`${c.name} ${c.n}/${c.of}. When full: ${c.then}`))}
 Secrets still hidden:\n${L(S.secrets.filter(s=>!s.out).map(s=>s.text))}
 Revealed:\n${L(S.secrets.filter(s=>s.out).map(s=>s.text))}
 Factions:\n${L(S.factions.map(f=>`${f.name}: ${f.goal}`))}
 ${S.fight.on?'In combat, round '+S.fight.round+', against '+S.fight.units.filter(u=>u.side==='foe'&&u.hp>0).map(u=>u.name).join(', '):''}
-Recent events, newest first:\n${L(S.log.filter(l=>l.k!=='roll').slice(0,25).map(l=>l.x))}
+Recent events, newest first:\n${L(S.log.filter(l=>l.k!=='roll').slice(0,40).map(l=>l.x))}
 DM notes: ${S.notes}${live?'':'\nNo beat is live.'}${live&&bookText(live.bk)?'\nThe written script for this scene:\n'+bookText(live.bk).slice(0,9000):''}`}
 function chapters(d){const out=[];(BOOK[d]?.secs||[]).forEach((s,i)=>{if(s.l<=2||!out.length)out.push({h:s.h,i,secs:[]});out[out.length-1].secs.push({...s,i})});return out.filter(c=>c.secs.some(s=>s.b.length))}
 function bookText(bk){const [d,i]=String(bk||'').split(':'),c=chapters(d).find(c=>c.secs.some(s=>s.i===+i));return c?c.secs.map(s=>s.h+'\n'+s.b.map(b=>Array.isArray(b[1])?b[1].join(' | '):b[1]).join('\n')).join('\n\n').replace(/\*\*/g,''):''}
@@ -131,33 +176,37 @@ const PROMPTS={
   fix:['Players are stuck','The table has stalled. Give three nudges that keep the players in charge: one gentle, one from a character, one that kicks the door in. One or two sentences each, on separate lines.'],
   recap:['Recap last session','Write a dramatic "previously" recap to read aloud from the recent events, 90 words at most. Include no hidden secrets.'],
   handout:['Write a handout','Write an in-world letter, note or inscription the party could find in this scene. 70 words at most. It should hint at one hidden secret without stating it. Only the text of the document itself.'],
+  world:['What is the world doing?','Name three things happening right now, away from the party, that come from what characters, factions and places here already want. One sentence each, on separate lines. At least one should be small and human. Then, on a new line starting "They will notice:", the first sign of one of them.'],
   villain:['What is the villain doing?','Say what the main opposition is doing right now, off screen, in response to the recent events. Four sentences at most. End with the sign of it the players will notice first.']};
 let aiCtl=null;
-async function ai(key,extra){if(!Ask||U.busy)return;const [l,p]=PROMPTS[key]||['In character',''];U.busy=true;U.out={k:key,label:l,t:'Thinking...'};U.tab=key==='reply'?U.tab:'direct';render();$('#aiout')?.scrollIntoView({block:'nearest'});aiCtl=new AbortController();
+async function ai(key,extra){if(!Ask||U.busy)return;const [l,p]=PROMPTS[key]||['In character',''];U.busy=true;U.out={k:key,label:l,t:'Thinking...'};U.tab=key==='reply'||key==='world'?U.tab:'direct';render();$('#aiout')?.scrollIntoView({block:'nearest'});aiCtl=new AbortController();
   try{const r=await Ask(SYS+ctx()+'\n\nTask: '+(extra||p.replace('{ask}',U.ask||'something nobody planned for')),{signal:aiCtl.signal,onText:({text})=>{U.out.t=text;const e=$('#aiout');if(e)e.textContent=text}});U.out.t=r.text;if(key==='react')log('The players: '+U.ask,'story')}
   catch(e){aiFail(e)}U.busy=false;save();render()}
 function aiFail(e){if(e?.code==='not_granted'){Ask=null;U.out=null;toast('Claude is not available here','The fate tables still work.');return}U.out=e?.text?{...U.out,t:e.text}:null;if(!aiCtl?.signal.aborted)toast('No answer that time',e?.code==='rate_limited'?'Too many requests. Wait a minute, then try again.':'Try again.')}
-async function aiJson(kind){if(!Ask||U.busy)return;U.busy=true;U.out={k:kind,label:kind==='next'?'Where this could go':'An encounter',t:'Thinking...'};render();aiCtl=new AbortController();
+async function aiJson(kind){if(!Ask||U.busy)return;U.busy=true;U.out={k:kind,label:kind==='next'?'Where this could go':kind==='item'?'An object':'An encounter',t:'Thinking...'};render();aiCtl=new AbortController();
   try{if(kind==='next'){const r=await Ask.json(SYS+ctx()+`\n\nTask: propose three different next scenes that follow from the live beat: one that raises the danger, one that deepens a character, one nobody expects. Answer with only a JSON array of three objects: {"title": up to 6 words, "text": read-aloud narration of 30 to 50 words, "note": what the DM needs to know in one or two sentences, "place": one of ${PLACES.map(p=>p[0]).join('|')}, "weather": one of ${WEATHERS.map(p=>p[0]).join('|')}, "mood": one of ${MOODS.map(p=>p[0]).join('|')}}`,{signal:aiCtl.signal});
       const a=(Array.isArray(r)?r:r?.scenes||[]).slice(0,3).map(o=>({title:String(o.title||'A new scene'),text:String(o.text||''),note:String(o.note||''),place:PLACES.some(p=>p[0]===o.place)?o.place:S.scene.place,weather:WEATHERS.some(p=>p[0]===o.weather)?o.weather:'clear',mood:MOODS.some(p=>p[0]===o.mood)?o.mood:'mystery'}));if(!a.length)throw{};U.out={k:'next',label:'Where this could go',opts:a}}
+    else if(kind==='item'){const r=await Ask.json(SYS+ctx()+`\n\nTask: invent one object the party could find in this scene. It should feel handmade and strange, tie to a thread already in play, and do something small but useful. ${U.d.wish?'The dungeon master asked for: '+U.d.wish+'. ':''}Answer with only JSON: {"name": up to 5 words, "text": what a player sees or knows when they hold it, up to 40 words, "hid": the truth only the dungeon master knows, up to 40 words, "art": one of ${Object.keys(ART).join('|')}, "tint": one of ${Object.keys(TINTS).join('|')}, "of": number of charges or 0}`,{signal:aiCtl.signal});
+      if(!r?.name)throw{};U.out=null;U.d.wish='';U.busy=false;save();render();edit('items','new',{name:cut(r.name,80),text:cut(r.text),hid:cut(r.hid),art:ART[r.art]?r.art:'mystery',tint:TINTS[r.tint]?r.tint:'brass',of:clamp(num(r.of),0,20),uses:clamp(num(r.of),0,20),s:num(S.session)});return}
     else{const b=budget(),r=await Ask.json(SYS+ctx()+`\n\nTask: build a fight that fits this scene. XP budget: about ${b.m} for moderate, ${b.h} for high; aim between them. Use only these monsters, by exact name, the campaign's own first: ${bestiary().map(x=>x.name+' ('+x.xp+' XP)').join(', ')}. Answer with only JSON: {"monsters":[{"name":"","count":1}],"plan":"how they fight and what they want, two sentences","ground":"one feature of the terrain that matters, one sentence"}`,{signal:aiCtl.signal});
       const ms=(r?.monsters||[]).map(m=>[bestiary().find(x=>x.name.toLowerCase()===String(m.name).toLowerCase()),clamp(num(m.count,1),1,12)]).filter(m=>m[0]);if(!ms.length)throw{};snap();ms.forEach(m=>addFoe(...m));U.tab='fight';U.out={k:'plan',label:'Battle plan',t:ms.map(m=>m[1]+' '+m[0].name).join(', ')+'\n\n'+String(r.plan||'')+'\n\n'+String(r.ground||'')}}}
   catch(e){aiFail(e)}U.busy=false;save();render()}
 
 /* ---------- starting up ---------- */
-let PLAYER=location.hash==='#player', overlay=false, view=null, pview=null;
+let PLAYER=['#player','#me'].includes(location.hash), overlay=false, view=null, pview=null;
 async function connect(){const C=self.claude;if(!C?.use)return;
   C.use('tts').then(t=>{if(t){TTS=t;render()}});C.use('downloads').then(d=>{Down=d});
   C.use('sample').then(s=>{if(s){Ask=s;render()}});
   const [db,user]=await Promise.all([C.use('db'),C.use('user')]);if(!db)return;DB=db;
-  let own=null;try{own=user?await user.isOwner():null}catch{}
-  if(own===false&&!PLAYER)startPlayer();
-  if(PLAYER){db.doc('table/now').onSnapshot(s=>{if(s.exists)drawPlayer(s.data())},()=>{});return}
+  let own=null;try{own=user?await user.isOwner():null}catch{}try{U.uid=await user?.id()}catch{}try{U.can=await user?.can('data.write')}catch{}
+  if(own===false&&!PLAYER)startPlayer(true);
+  if(PLAYER){netPlayer();return}
   try{const q=await db.collection('campaign').get(),got={};q.docs.forEach(d=>got[d.id]=d.data().v);
     if(got._rev>rev){const keep=got._rev;delete got._rev;S=tidy(JSON.parse(JSON.stringify(got)));rev=keep;for(const k in S)sent[k]=JSON.stringify(S[k]);store.set('state',S);store.set('rev',rev);render()}
     if(!q.metadata.fromCache)dbReady=true;else setTimeout(connectAgain,4000)}
   catch{toast('Saved in this browser only','Online saving did not answer.')}
-  loadBook();if(dbReady&&rev)flush();pubLast='';if(rev)publish()}
+  loadBook();if(dbReady&&rev)flush();Net.out={};if(rev)publish();
+  try{db.collection('seats').onSnapshot(q=>q.docs.forEach(d=>seat(d.data(),d.id)),()=>{})}catch{}}
 // the script and maps live in their own owner-only collections; maps are fetched when first opened
 async function loadBook(){if(!S.book.length)return;try{const q=await DB.collection('book').get(),got={};q.docs.forEach(d=>got[d.id]=d.data().v);if(Object.keys(got).length){BOOK={...BOOK,...got};store.set('book',BOOK);render()}}catch{}}
 async function loadPic(id){if(PICS[id]!==undefined||!DB)return;PICS[id]='';try{const d=await DB.doc('pics/'+id).get();if(d.exists)PICS[id]=d.data().v;else delete PICS[id]}catch{delete PICS[id]}render()}
