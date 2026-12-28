@@ -1,0 +1,31 @@
+// Battle map: generated rooms or caves, fog of war, tokens and line of sight.
+const MW=40,MH=26;
+const GMap={
+  at:(m,x,y)=>x<0||y<0||x>=MW||y>=MH?'#':m.cells[y*MW+x],
+  make(kind){const c=Array(MW*MH).fill('#'),r=n=>Math.floor(Math.random()*n),set=(x,y,v)=>{if(x>0&&y>0&&x<MW-1&&y<MH-1)c[y*MW+x]=v},get=(x,y)=>c[y*MW+x];let start=[2,2];
+    if(kind==='open'){c.fill('.');for(let i=0;i<26;i++){const x=r(MW),y=r(MH),s=r(3);for(let a=0;a<=s;a++)for(let b=0;b<=s;b++)if(Math.random()<.7&&x+a<MW&&y+b<MH)c[(y+b)*MW+x+a]=i%3?'#':'~'}start=[2,MH>>1]}
+    else if(kind==='cave'){for(let y=1;y<MH-1;y++)for(let x=1;x<MW-1;x++)if(Math.random()<.57)set(x,y,'.');for(let k=0;k<4;k++){const o=c.slice();for(let y=1;y<MH-1;y++)for(let x=1;x<MW-1;x++){let n=0;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if(o[(y+b)*MW+x+a]==='#')n++;c[y*MW+x]=n>=5?'#':'.'}}
+      const seen=new Set();let best=[];for(let i=0;i<c.length;i++)if(c[i]==='.'&&!seen.has(i)){const a=[i];seen.add(i);for(const j of a)for(const d of [1,-1,MW,-MW])if(c[j+d]==='.'&&!seen.has(j+d)){seen.add(j+d);a.push(j+d)}if(a.length>best.length)best=a}const keep=new Set(best);c.forEach((v,i)=>{if(v==='.'&&!keep.has(i))c[i]='#'});const s=best.reduce((a,b)=>b%MW<a%MW?b:a);start=[s%MW,s/MW|0];
+      for(let k=0;k<3;k++){const i=best[r(best.length)];for(let a=-2;a<3;a++)for(let b=-1;b<2;b++)if(c[i+a+b*MW]==='.'&&Math.random()<.8)c[i+a+b*MW]='~'}}
+    else{const rooms=[];for(let k=0;k<200&&rooms.length<10;k++){const w=4+r(6),h=3+r(5),x=1+r(MW-w-2),y=1+r(MH-h-2);if(rooms.some(q=>x<q.x+q.w+2&&x+w+2>q.x&&y<q.y+q.h+2&&y+h+2>q.y))continue;rooms.push({x,y,w,h})}rooms.sort((a,b)=>a.x-b.x);const room=new Set();
+      for(const q of rooms)for(let y=q.y;y<q.y+q.h;y++)for(let x=q.x;x<q.x+q.w;x++){set(x,y,'.');room.add(y*MW+x)}const mid=q=>[q.x+(q.w>>1),q.y+(q.h>>1)];
+      const dig=(a,b)=>{let [x,y]=mid(a),[X,Y]=mid(b),was=true;const go=()=>{const i=y*MW+x,inR=room.has(i);if(!inR&&c[i]==='#')c[i]=was?'+':'.';was=inR};while(x!==X){x+=Math.sign(X-x);go()}while(y!==Y){y+=Math.sign(Y-y);go()}};
+      for(let i=1;i<rooms.length;i++)dig(rooms[i-1],rooms[i]);if(rooms.length>4)dig(rooms[0],rooms[3]);
+      const p=rooms[r(rooms.length-1)+1];for(let y=p.y+1;y<p.y+p.h-1;y++)for(let x=p.x+1;x<p.x+p.w-1;x++)set(x,y,'~');start=mid(rooms[0]);const e=mid(rooms[rooms.length-1]);set(...e,'>')}
+    return{cells:c.join(''),fog:'0'.repeat(MW*MH),tokens:[],start,kind}},
+  see(m,x,y,rad=8){const f=m.fog.split('');for(let a=0;a<180;a++){let dx=Math.cos(a*Math.PI/90),dy=Math.sin(a*Math.PI/90);for(let d=0;d<=rad;d+=.45){const X=Math.floor(x+.5+dx*d),Y=Math.floor(y+.5+dy*d);if(X<0||Y<0||X>=MW||Y>=MH)break;f[Y*MW+X]='1';const v=m.cells[Y*MW+X];if((v==='#'||v==='+')&&d>.6)break}}m.fog=f.join('')},
+  // the part of the map players have explored, with a little room around it
+  seen(m){let a=MW,b=MH,c=-1,d=-1;for(let i=0;i<m.fog.length;i++)if(m.fog[i]==='1'){const x=i%MW,y=i/MW|0;a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}if(c<0)return[0,0,MW,MH];const w=Math.max(16,c-a+3),h=Math.max(10,d-b+3);return[(a+c+1-w)/2,(b+d+1-h)/2,w,h]},
+  draw(cv,m,o={}){const r=cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);if(!r.width)return;cv.width=r.width*d;cv.height=r.height*d;const g=cv.getContext('2d'),v=o.player?this.seen(m):[0,0,MW,MH],s=Math.min(cv.width/v[2],cv.height/v[3]),ox=(cv.width-s*v[2])/2-v[0]*s,oy=(cv.height-s*v[3])/2-v[1]*s;cv._t={s:s/d,ox:ox/d,oy:oy/d};g.fillStyle='#0d0609';g.fillRect(0,0,cv.width,cv.height);g.translate(ox,oy);
+    const h=(x,y)=>{const v=Math.sin(x*127.1+y*311.7)*43758.5;return v-Math.floor(v)};
+    for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const v=m.cells[y*MW+x],vis=m.fog[y*MW+x]==='1';if(o.player&&!vis)continue;const n=h(x,y),X=x*s,Y=y*s;
+      if(v==='#'){let e=false;for(let a=-1;a<2&&!e;a++)for(let b=-1;b<2;b++)if(this.at(m,x+a,y+b)!=='#')e=true;if(!e){g.fillStyle='#160b10';g.fillRect(X,Y,s+1,s+1);continue}g.fillStyle=`hsl(345 14% ${24+n*5}%)`;g.fillRect(X,Y,s+1,s+1);g.fillStyle='rgba(255,230,210,.13)';g.fillRect(X,Y,s,s*.16);g.fillStyle='rgba(0,0,0,.35)';g.fillRect(X,Y+s*.8,s+1,s*.2+1)}
+      else{g.fillStyle=v==='~'?`hsl(186 42% ${24+n*5}%)`:`hsl(28 22% ${61+n*7}%)`;g.fillRect(X,Y,s+1,s+1);if(v==='~'){g.strokeStyle='rgba(190,240,235,.35)';g.lineWidth=1;g.beginPath();g.moveTo(X+s*.2,Y+s*(.3+n*.4));g.quadraticCurveTo(X+s*.5,Y+s*(.15+n*.4),X+s*.8,Y+s*(.3+n*.4));g.stroke()}g.strokeStyle='rgba(50,20,20,.2)';g.lineWidth=1;g.strokeRect(X+.5,Y+.5,s,s);if(this.at(m,x,y-1)==='#'){g.fillStyle='rgba(30,5,15,.35)';g.fillRect(X,Y,s+1,s*.22)}
+        if(v==='+'){g.fillStyle='#6d3a20';g.fillRect(X+s*.12,Y+s*.12,s*.76,s*.76);g.fillStyle='#e2b466';g.fillRect(X+s*.64,Y+s*.44,s*.12,s*.12)}if(v==='>'){for(let i=0;i<4;i++){g.fillStyle=`rgba(40,14,20,${.25+i*.2})`;g.fillRect(X+s*.12,Y+s*(.1+i*.2),s*.76,s*.2)}}}
+      if(!vis){g.fillStyle='rgba(13,6,9,.62)';g.fillRect(X,Y,s+1,s+1)}}
+    for(const t of m.tokens){if(o.player&&(t.hide||m.fog[t.y*MW+t.x]!=='1'))continue;const X=(t.x+.5)*s,Y=(t.y+.5)*s,R=s*.44*(t.big||1);g.globalAlpha=t.hide?.5:1;g.fillStyle='rgba(0,0,0,.4)';g.beginPath();g.arc(X+s*.05,Y+s*.09,R,0,7);g.fill();g.fillStyle=t.side==='pc'?'#1f7f78':'#a3242e';g.beginPath();g.arc(X,Y,R,0,7);g.fill();g.lineWidth=Math.max(1.5,s*.07);g.strokeStyle=t.id===o.cur?'#fff':'#f3dcc0';g.stroke();g.fillStyle='#fff';g.font=`700 ${s*.42}px "Alegreya Sans",sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(t.tag,X,Y+s*.02);g.globalAlpha=1}
+    if(o.ping){const k=o.ping;g.strokeStyle='#5fd0bf';g.lineWidth=s*.12;for(const q of [.6,1.1,1.7]){g.beginPath();g.arc((k.x+.5)*s,(k.y+.5)*s,s*q,0,7);g.stroke()}}
+    if(o.rule){const {a,b}=o.rule;g.strokeStyle='#5fd0bf';g.lineWidth=s*.12;g.beginPath();g.moveTo((a.x+.5)*s,(a.y+.5)*s);g.lineTo((b.x+.5)*s,(b.y+.5)*s);g.stroke();const ft=Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))*5;g.font=`700 ${Math.max(s*.8,14*d)}px "Alegreya Sans",sans-serif`;g.textAlign='center';g.fillStyle='#0d0609';g.fillRect((b.x+.5)*s-s*1.7,(b.y-1.3)*s,s*3.4,s*1.1);g.fillStyle='#fff';g.fillText(ft+' ft',(b.x+.5)*s,(b.y-.7)*s)}
+    g.setTransform(1,0,0,1,0,0)},
+  cell(cv,e){const r=cv.getBoundingClientRect(),t=cv._t||{s:1,ox:0,oy:0};return{x:Math.max(0,Math.min(MW-1,Math.floor((e.clientX-r.left-t.ox)/t.s))),y:Math.max(0,Math.min(MH-1,Math.floor((e.clientY-r.top-t.oy)/t.s)))}}
+};

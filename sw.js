@@ -82,7 +82,7 @@ self.addEventListener('fetch', e => {
   if (url.origin === SCOPE.origin) {
     if (!url.pathname.startsWith(SCOPE.pathname)) return;
     let path = url.pathname.slice(SCOPE.pathname.length);
-    if (/^narrator(\/|$)/.test(path)) return; // the Narrator page is separate from this app
+    if (/^(narrator|dm)(\/|$)/.test(path)) return; // the Narrator page and the Dungeon Master HUD are separate from this app
     if (/^k\/model\/m\d\.bin(\.gz)?$/.test(path) || /^k\/voices\//.test(path)) return; // large voice files: straight from the network
     if (req.mode === 'navigate' || path === '') path = 'index.html';
     const hash = FILES[path];
