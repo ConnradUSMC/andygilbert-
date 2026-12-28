@@ -5,22 +5,32 @@ class SceneView {
     this.still=matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.ro=new ResizeObserver(()=>{this.size();this.build();this.draw(performance.now())}); this.ro.observe(cv);
     cv.parentElement.addEventListener('pointermove',e=>{this.tpx=(e.clientX/innerWidth-.5)*2});
+    this.sea=Sea.make(cv);
     this.last=0; this.loop=this.loop.bind(this); requestAnimationFrame(this.loop);
   }
   size(){const r=this.cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,1.5);this.W=Math.max(2,Math.round(r.width*d));this.H=Math.max(2,Math.round(r.height*d));this.cv.width=this.W;this.cv.height=this.H}
-  set(s){ // {place,weather,hour,tension}
+  // the sea answers to the story: how high it stands, how rough it is, and where the lighthouse is
+  water(){const e=this.sea,s=this.s;if(!e)return;e.goal=this.goal();e.S=s?.weather==='storm'?1:s?.weather==='rain'?.5:(+s?.tension||0)/20;e.mGoal=this.card?1:0;const l=!this.card&&this.house;e.O=l?[l.x/this.W-.04,1-l.y/this.H]:[.5,1.04]}
+  goal(){return this.card?this.card.horizon:Math.max(0,Math.min(.5,+this.s?.sea||0))}
+  // put the night card away; the scene fades in behind the water
+  uncard(){if(!this.card)return;if(!this.still&&this.W){const o=document.createElement('canvas');o.width=this.W;o.height=this.H;o.getContext('2d').drawImage(this.cv,0,0);this.old=o;this.fade=0}this.card=null;this.water();if(this.still)this.draw(0)}
+  flood(){if(!this.sea||this.still||this.card)return false;this.sea.go([[1.12,2.6],[1.12,2.4],[this.sea.goal,3.6]]);return true}
+  surge(k=.3){if(this.sea&&!this.still&&!this.card)this.sea.go([[Math.min(1.1,this.sea.goal+k),1.1],[Math.min(1.1,this.sea.goal+k*.8),.7],[this.sea.goal,2.2]])}
+  lamp(n=1){if(this.sea&&!this.still){this.water();this.sea.sweep(n)}}
+  stop(){this.dead=true;this.ro.disconnect();this.sea?.free()}
+  set(s){ // {place,weather,hour,tension,dark,sea}
     const h=Math.round(s.hour*3)/3,k=s.place+'|'+h+(s.dark?'|dark':''),ch=k!==this.key; const w=s.weather!==this.s?.weather;
     this.s={...s,hour:h};
     if(ch&&this.W){ if(this.layers&&!this.still){const o=document.createElement('canvas');o.width=this.W;o.height=this.H;o.getContext('2d').drawImage(this.cv,0,0);this.old=o;this.fade=0} this.key=k; this.build() }
-    if(w)this.seedWeather();
+    if(w)this.seedWeather();this.water();
     if(this.still)this.draw(0);
   }
   thunder(){this.flash=1;this.shake=1}
-  loop(t){requestAnimationFrame(this.loop);if(document.hidden||this.still||t-this.last<30||!this.s||!this.cv.offsetParent)return;const dt=Math.min(.1,(t-this.last)/1000);this.last=t;this.step(dt,t);this.draw(t)}
+  loop(t){if(this.dead)return;requestAnimationFrame(this.loop);if(document.hidden||this.still||t-this.last<30||!this.s||!this.cv.offsetParent)return;const dt=Math.min(.1,(t-this.last)/1000);this.last=t;this.step(dt,t);this.draw(t)}
   rnd(){this.seed=(this.seed*16807)%2147483647;return this.seed/2147483647}
   layer(depth,fn){const c=document.createElement('canvas');c.width=Math.round(this.W*1.08);c.height=this.H;const g=c.getContext('2d');fn(g,c.width,c.height);this.layers.push({c,depth})}
   build(){
-    if(!this.s||!this.W)return; this.layers=[];this.lights=[];this.seed=4242;
+    if(!this.s||!this.W||!this.s.place)return; this.layers=[];this.lights=[];this.seed=4242;
     const h=this.s.hour,p=this.s.place,indoor=INDOOR.includes(p);
     // daylight 0..1 and warmth at dawn and dusk
     const day=Math.max(0,Math.min(1,h<12?(h-5)/3:(20-h)/3)), warm=Math.max(0,1-Math.abs(h-6.5)/2)+Math.max(0,1-Math.abs(h-18.8)/2);
@@ -65,7 +75,7 @@ class SceneView {
       coast:()=>{this.layer(.1,(g,W,H)=>{const q=g.createLinearGradient(0,H*.55,0,H);q.addColorStop(0,css(mix(low,[60,110,124],.45)));q.addColorStop(1,css([18,44,58].map(v=>v*(lit+.2))));g.fillStyle=q;g.fillRect(0,H*.56,W,H);for(let i=0;i<130;i++){const y=.57+R()*R()*.4;g.fillStyle=css(mix(low,[255,255,255],.4),.09+.16*R());g.fillRect(R()*W,H*y,W*(.02+.09*R())*(y+.1),Math.max(1,H*.004*y))}});
         this.layer(.35,(g,W,H)=>{const x=W*.3,y=H*.62,s=H*.12;g.fillStyle=tone(.6,[40,30,34]);g.beginPath();g.moveTo(x-s,y-s*.25);g.quadraticCurveTo(x,y,x+s,y-s*.35);g.lineTo(x+s*.7,y+s*.12);g.lineTo(x-s*.7,y+s*.12);g.fill();g.fillRect(x-s*.05,y-s*1.5,s*.06,s*1.5);g.fillRect(x+s*.42,y-s*1.1,s*.05,s);g.fillStyle=css(mix(low,[240,226,200],.6));g.beginPath();g.moveTo(x-s*.02,y-s*1.4);g.quadraticCurveTo(x+s*.55,y-s*.9,x-s*.02,y-s*.35);g.fill();g.beginPath();g.moveTo(x-s*.08,y-s*1.4);g.lineTo(x-s*.8,y-s*.35);g.lineTo(x-s*.08,y-s*.35);g.fill()});
         this.layer(.65,(g,W,H)=>{g.fillStyle=tone(.62);g.beginPath();g.moveTo(W*.6,H*.75);g.quadraticCurveTo(W*.68,H*.6,W*.72,H*.47);g.lineTo(W*.84,H*.44);g.quadraticCurveTo(W*.94,H*.4,W,H*.42);g.lineTo(W,H);g.lineTo(W*.56,H);g.fill();g.fillStyle='rgba(0,0,0,.16)';for(let i=0;i<9;i++){const x=W*(.68+i*.035);g.beginPath();g.moveTo(x,H*.52);g.lineTo(x+W*.014,H);g.lineTo(x-W*.01,H);g.fill()}
-          const x=W*.77,y=H*.46,w=H*.055;g.fillStyle=css(mix(low,[236,224,206],.7).map(v=>v*(.5+.5*day)));g.beginPath();g.moveTo(x-w*.6,y);g.lineTo(x-w*.4,y-H*.25);g.lineTo(x+w*.4,y-H*.25);g.lineTo(x+w*.6,y);g.fill();g.fillStyle='rgba(150,40,40,.75)';g.fillRect(x-w*.5,y-H*.11,w,H*.045);g.fillRect(x-w*.44,y-H*.2,w*.88,H*.04);g.fillStyle='#2a1a22';g.fillRect(x-w*.55,y-H*.26,w*1.1,H*.014);g.fillStyle=this.s.dark?'#1c161f':'#ffe3a0';g.fillRect(x-w*.28,y-H*.3,w*.56,H*.04);g.fillStyle='#4a1c24';g.beginPath();g.moveTo(x-w*.42,y-H*.3);g.lineTo(x,y-H*.35);g.lineTo(x+w*.42,y-H*.3);g.fill();this.beam=this.s.dark?null:{x,y:y-H*.28}});
+          const x=W*.77,y=H*.46,w=H*.055;g.fillStyle=css(mix(low,[236,224,206],.7).map(v=>v*(.5+.5*day)));g.beginPath();g.moveTo(x-w*.6,y);g.lineTo(x-w*.4,y-H*.25);g.lineTo(x+w*.4,y-H*.25);g.lineTo(x+w*.6,y);g.fill();g.fillStyle='rgba(150,40,40,.75)';g.fillRect(x-w*.5,y-H*.11,w,H*.045);g.fillRect(x-w*.44,y-H*.2,w*.88,H*.04);g.fillStyle='#2a1a22';g.fillRect(x-w*.55,y-H*.26,w*1.1,H*.014);g.fillStyle=this.s.dark?'#1c161f':'#ffe3a0';g.fillRect(x-w*.28,y-H*.3,w*.56,H*.04);g.fillStyle='#4a1c24';g.beginPath();g.moveTo(x-w*.42,y-H*.3);g.lineTo(x,y-H*.35);g.lineTo(x+w*.42,y-H*.3);g.fill();this.house={x,y:y-H*.28};this.beam=this.s.dark?null:this.house});
         this.layer(1,(g,W,H)=>{ridge(g,W,H,.95,.05,tone(1,[56,48,46]),30);for(let i=0;i<9;i++){g.fillStyle=tone(1,[34,34,40]);g.beginPath();g.ellipse(R()*W*.6,H*(.95+R()*.05),H*(.03+R()*.07),H*(.02+R()*.05),0,0,7);g.fill()}
           for(let i=0;i<7;i++){const k=i/6,w=H*(.17-.012*i*2);g.fillStyle=css([24+i*3,26+i*2,34+i*2]);g.fillRect(W*.42-w/2+i*H*.008,H*(.985-.024*(6-i)*-1)-H*.15,w,H*.022)}
           const x=W*.42+H*.12,y=H*.84;g.strokeStyle='#20151a';g.lineWidth=H*.006;g.beginPath();g.moveTo(x,y+H*.07);g.lineTo(x,y-H*.03);g.stroke();g.fillStyle='#ffce74';g.fillRect(x-H*.012,y-H*.035,H*.024,H*.035);lamp(x,y-H*.02,H*.24)})},
@@ -110,8 +120,8 @@ class SceneView {
         this.layer(.55,(g,W,H)=>{ridge(g,W,H,.77,.06,tone(.5));shroom(g,W*.2,H*.84,H*.42,'#c8508c',.6);shroom(g,W*.32,H*.86,H*.2,'#5bb8b4',.6);shroom(g,W*.74,H*.84,H*.34,'#e07a5a',.6)});
         this.layer(1,(g,W,H)=>{ridge(g,W,H,.92,.05,tone(1));shroom(g,W*.9,H*1.04,H*.66,'#8c3a8e',.9);shroom(g,W*.04,H*1.02,H*.3,'#d9566e',.9);g.strokeStyle=tone(1,[30,60,70]);g.lineWidth=3;for(let i=0;i<90;i++){const x=R()*W;g.beginPath();g.moveTo(x,H);g.quadraticCurveTo(x,H*.95,x+(R()-.5)*30,H*(.88+R()*.06));g.stroke()}})}
     };
-    if(p!=='coast')this.beam=null;
-    (P[p]||P.forest)(); this.seedWeather();
+    if(p!=='coast')this.beam=this.house=null;
+    (P[p]||P.forest)(); this.seedWeather();this.water();
   }
   seedWeather(){const w=this.s?.weather,n={rain:170,storm:280,snow:150,embers:80,spores:60,fog:9}[w]||0;this.parts=[];for(let i=0;i<n;i++)this.parts.push({x:Math.random(),y:Math.random(),z:.35+Math.random()*.65,s:Math.random()*9});if(this.s?.place==='inferno'&&!n)for(let i=0;i<40;i++)this.parts.push({x:Math.random(),y:Math.random(),z:Math.random(),s:Math.random()*9})}
   step(dt,t){
@@ -127,7 +137,9 @@ class SceneView {
     }
   }
   draw(t){
-    const g=this.g,{W,H}=this; if(!this.layers||!this.s)return; g.setTransform(1,0,0,1,0,0);
+    const g=this.g,{W,H}=this; if(!this.s||!this.layers&&!this.card)return; g.setTransform(1,0,0,1,0,0);const dt=Math.min(.1,Math.max(0,(t-(this.dt0||t))/1000));this.dt0=t;
+    if(this.sea){if(this.still)this.sea.L=this.sea.goal;else this.sea.step(dt)}
+    if(this.card){this.card.draw(g,W,H,dt,!!this.sea&&!this.sea.dead);this.sea?.draw(t,W,H);return}
     const sh=this.shake>.02?(Math.random()-.5)*this.shake*H*.03:0, sway=this.still?0:Math.sin(t/9000)*.35;
     for(const l of this.layers)g.drawImage(l.c,-W*.04-(this.px+sway)*W*.03*l.depth+sh*l.depth,sh*l.depth);
     g.globalCompositeOperation='lighter';
@@ -143,5 +155,6 @@ class SceneView {
     if(this.flash>.03){g.fillStyle=`rgba(226,232,255,${this.flash*.7})`;g.fillRect(0,0,W,H)}
     if(this.s.tension>5){const a=(this.s.tension-5)/5,b=.75+.25*Math.sin(t/(900-a*450));const q=g.createRadialGradient(W/2,H/2,H*.4,W/2,H/2,W*.65);q.addColorStop(0,'rgba(110,0,10,0)');q.addColorStop(1,`rgba(110,0,10,${.55*a*b})`);g.fillStyle=q;g.fillRect(0,0,W,H)}
     if(this.old&&this.fade<1){g.globalAlpha=1-this.fade;g.drawImage(this.old,0,0,W,H);g.globalAlpha=1}else this.old=null;
+    this.sea?.draw(t,W,H);
   }
 }

@@ -22,7 +22,7 @@ let S=tidy(store.get('state',null)||SAMPLE()), rev=store.get('rev',0);
 // the script and painted maps are large and rarely change, so they are kept apart from the rest and never sent to players
 let BOOK=store.get('book',{}), PICS=store.get('pics',{});
 const U={tab:'run',adv:0,secret:false,sel:null,npc:null,tool:'move',link:null,out:null,fate:null,gen:[],amt:{},busy:false,narr:0,ask:'',target:'',act:null,doc:null,ch:0,q:'',jf:{},d:{},knock:{},pnotes:{},hello:false,...store.get('ui',{})};U.busy=false;U.link=null;
-const saveUI=()=>{const {tab,adv,secret,narr,ask,tool,doc,ch,hello,paintw}=U;store.set('ui',{tab,adv,secret,narr,ask,tool,doc,ch,hello,paintw})};
+const saveUI=()=>{const {tab,adv,secret,narr,ask,tool,doc,ch,hello,paintw,face}=U;store.set('ui',{tab,adv,secret,narr,ask,tool,doc,ch,hello,paintw,face})};
 
 /* ---------- saving, undo, and the players' copy ---------- */
 let undo=[],DB=null,Ask=null,TTS=null,Down=null,dbReady=false,saveT=0,sent={},writing=false,again=false;
@@ -37,6 +37,7 @@ async function flush(){store.set('state',S);store.set('rev',rev);if(!DB||!dbRead
   writing=false;if(again){again=false;flush()}}
 addEventListener('pagehide',()=>{store.set('state',S);store.set('rev',rev)});
 let pubT=0,lastRoll=null,lastFx=null;
+const Air={show:null,say:null,mag:null}; // the curtain, who is speaking, and moments every screen shares
 // Every screen talks through small documents: table/now (what everyone sees), table/world (what the party knows),
 // packs/<player> (for that player alone) and seats/<player> (what that player sends back).
 const Net={out:{},busy:{},subs:[],
@@ -48,20 +49,22 @@ if(chan)chan.onmessage=e=>{if(e.data?.p)Net.got(e.data.p,e.data.j)};
 addEventListener('storage',e=>{if(e.key?.startsWith('dmhud.net/')&&e.newValue&&!chan)Net.got(e.key.slice(10),e.newValue)});
 const pubItem=i=>({id:i.id,name:i.name,art:i.art,tint:i.tint,img:i.img||'',qty:i.qty,uses:i.uses,of:i.of,text:i.text,...(i.out&&i.hid?{truth:i.hid}:{})}); // the hidden truth is only sent once it is revealed
 const heroName=id=>id==='party'?'The party':S.party.find(p=>p.id===id)?.name||'';
+// how high the water stands on every screen, from the first tracker that has a top
+const seaLevel=()=>{const t=S.table.sea!==false&&S.trackers.find(t=>t.of>2);if(!t||t.n<=0)return 0;const k=clamp(t.n/t.of,0,1);return +((.045+.3*Math.pow(k,1.4))*(S.scene.place==='coast'||S.scene.place==='swamp'?1:.75)).toFixed(3)};
 const openCall=()=>S.calls.find(c=>c.on);
 function table(){const t=S.table,f=S.fight,m=S.map,cur=f.units[f.turn],c=openCall(),it=t.view==='item'&&S.items.find(i=>i.id===t.item);
-  return{view:it||t.view!=='item'?t.view:'scene',scene:{place:S.scene.place,weather:S.scene.weather,mood:S.scene.mood,title:S.scene.title,text:S.scene.text,hour:S.time%DAY/60,tension:S.tension,dark:!!S.dark},
+  return{view:it||t.view!=='item'?t.view:'scene',scene:{place:S.scene.place,weather:S.scene.weather,mood:S.scene.mood,title:S.scene.title,text:S.scene.text,hour:S.time%DAY/60,tension:S.tension,dark:!!S.dark,sea:seaLevel()},
     init:f.on&&t.names?f.units.filter(u=>!u.hide&&!(u.side==='foe'&&u.hp<=0)).map(u=>({n:shown(u),cur:u===cur})):[],
     // hidden parts of the map are never sent
     map:t.view==='map'&&m?{cells:[...m.cells].map((c,i)=>m.fog[i]==='1'?c:'#').join(''),fog:m.fog,tokens:m.tokens.filter(k=>!k.hide&&m.fog[k.y*MW+k.x]==='1').map(k=>({x:k.x,y:k.y,tag:k.tag,side:k.side,big:k.big||1}))}:null,
-    hand:t.view==='handout'?S.handout:'',look:t.view==='handout'?S.look||'letter':'',item:it?pubItem(it):null,to:it?heroName(t.to):'',call:c?{label:c.label,who:c.who.length>=S.party.length?'Everyone':c.who.map(heroName).join(' and ')}:null,fx:lastFx,roll:lastRoll}}
+    hand:t.view==='handout'?S.handout:'',look:t.view==='handout'?S.look||'letter':'',item:it?pubItem(it):null,to:it?heroName(t.to):'',call:c?{label:c.label,who:c.who.length>=S.party.length?'Everyone':c.who.map(heroName).join(' and ')}:null,fx:lastFx,roll:lastRoll,show:Air.show,say:Air.say,mag:Air.mag,lan:t.lan?.on?{on:1,out:t.lan.out||[],who:S.party.map(p=>({id:p.id,name:p.name}))}:null}}
 function worldDoc(){const known=S.places.filter(p=>p.known),ok=id=>known.some(p=>p.id===id);
   return slim({name:S.name,time:S.time,purse:S.purse,heroes:S.party.map(p=>({id:p.id,name:p.name,cls:p.cls||''})),items:S.items.filter(i=>i.who==='party').map(pubItem),
     quests:S.quests.filter(q=>q.pub).map(q=>({id:q.id,title:q.title,text:q.text,giver:q.giver,st:q.st,steps:q.steps})),journal:S.log.filter(l=>l.pub).slice(0,80).map(l=>({id:l.id,t:l.t,s:l.s||0,k:l.k,x:l.x})),
     places:known.map(p=>({id:p.id,name:p.name,kind:p.kind,x:p.x,y:p.y,text:p.text})),land:S.land,here:ok(S.where)?S.where:'',trail:S.trail.filter(ok)})}
 function packFor(id){const p=S.party.find(p=>p.id===S.seats[id]?.hero);if(!p)return{hero:null};const mine=l=>l.to.includes(p.id)||l.to.includes('all');
   return slim({hero:{id:p.id,name:p.name,cls:p.cls||'',lvl:p.lvl,hp:p.hp,max:p.max,tmp:p.tmp,ac:p.ac,pp:p.pp,conds:p.conds.map(c=>c.n),insp:!!p.insp,conc:p.conc||'',gold:num(p.gold)},items:S.items.filter(i=>i.who===p.id).map(pubItem),
-    letters:S.hands.filter(mine).map(h=>({id:h.id,title:h.pub||'Something to read',text:h.text,look:h.look})),whispers:S.whispers.filter(mine).slice(0,30).map(w=>({id:w.id,x:w.x,t:w.t})),
+    letters:S.hands.filter(mine).map(h=>({id:h.id,title:h.pub||'Something to read',text:h.text,look:h.look})),whispers:S.whispers.filter(mine).slice(0,30).map(w=>({id:w.id,x:w.x,t:w.t,...(w.k?{k:w.k}:{})})),ev:S.evs?.[p.id]||null,
     calls:S.calls.filter(c=>c.on&&c.who.includes(p.id)&&c.res[p.id]==null).map(c=>({id:c.id,label:c.label,adv:num(c.adv)}))})}
 // a shared document holds 256 KB, so added pictures are the first thing to go
 function slim(d){if(JSON.stringify(d).length>230000)d.items.forEach(i=>i.img='');return d}
@@ -72,7 +75,7 @@ const cut=(v,n=400)=>String(v??'').slice(0,n);
 function seat(d,id){if(PLAYER||!d||typeof d!=='object'||!id)return;const want=cut(d.hero,40),have=S.seats[id];U.names={...U.names,[id]:cut(d.name,40)};
   if(!want)return;if(have?.hero!==want){if(have?.no===want)return;const h=S.party.find(p=>p.id===want);if(!h)return;if(!DB||id===U.uid){S.seats[id]={hero:want};save();render()}else{if(U.knock[id]?.hero!==want){U.knock[id]={hero:want};toast((U.names[id]||'Someone')+' wants to play '+h.name,'Let them in from Tonight or Players.');Snd.sting('door');render()}return}}
   U.pnotes[want]=cut(d.notes,6000);const h=S.party.find(p=>p.id===want);if(!h)return;const seen=num(S.seen[id]),fresh=(Array.isArray(d.out)?d.out:[]).filter(m=>m&&num(m.n)>seen).sort((a,b)=>num(a.n)-num(b.n)).slice(-20);if(!fresh.length)return;
-  for(const m of fresh){S.seen[id]=num(m.n);if(m.k==='roll'){const tot=clamp(Math.round(num(m.r)),-999,9999),lab=cut(m.l,80)||'a roll',c=S.calls.find(c=>c.id===m.call&&c.on&&c.who.includes(h.id));if(c)c.res[h.id]=tot;log(`${h.name}, ${lab}: ${tot}  (${cut(m.x,120)})`,'roll');U.last=h.name+': '+tot;if(!m.hush)lastRoll={n:tot,l:h.name+', '+lab,id:Date.now()};
+  for(const m of fresh){S.seen[id]=num(m.n);if(m.k==='roll'){const tot=clamp(Math.round(num(m.r)),-999,9999),lab=cut(m.l,80)||'a roll',c=S.calls.find(c=>c.id===m.call&&c.on&&c.who.includes(h.id));if(c)c.res[h.id]=tot;log(`${h.name}, ${lab}: ${tot}  (${cut(m.x,120)})`,'roll');U.last=h.name+': '+tot;if(!m.hush){const c=m.c===20||m.c===1?m.c:0;lastRoll={n:tot,l:h.name+', '+lab,id:Date.now(),...(c?{c}:{})};omen(c)}
       toast(h.name+' rolled '+tot,lab+(c&&num(c.dc)?tot>=num(c.dc)?'. That beats '+num(c.dc)+'.':'. They needed '+num(c.dc)+'.':''));Snd.sting('dice')}
     else if(['say','use','look','give'].includes(m.k)){const it=S.items.find(i=>i.id===m.item&&(i.who===h.id||i.who==='party'));if(m.k!=='say'&&!it)continue;S.inbox.unshift({id:uid(),k:m.k,from:h.id,x:cut(m.x),item:it?.id||'',to:S.party.some(p=>p.id===m.to)?m.to:'',t:S.time});if(S.inbox.length>60)S.inbox.length=60;toast(h.name,inboxText(S.inbox[0]));Snd.sting('bell')}}
   save();render()}
@@ -100,7 +103,7 @@ function rollExpr(ex,adv=0,crit=false){ex=String(ex).toLowerCase().replace(/\s/g
 function show(r,label,o={}){const d20=r.dice.filter(d=>d.s===20&&!d.drop),one=d20.length===1?d20[0].v:0,cls=one===20?'crit':one===1?'fail':'';
   Dice3D.roll(r.dice.flatMap(d=>d.s===100?[{s:100,v:Math.floor(d.v%100/10)*10},{s:10,v:d.v%10||10}]:[d]));Snd.sting('dice');const el=$('#readout');el.className='';clearTimeout(show.t);
   const still=matchMedia('(prefers-reduced-motion: reduce)').matches;show.t=setTimeout(()=>{el.innerHTML=`<b>${r.tot}</b>${esc(label)}${cls==='crit'?', a natural 20':cls==='fail'?', a natural 1':''}<div class="dim sm">${esc(r.txt)}</div>`;el.className='on '+cls;clearTimeout(show.u);show.u=setTimeout(()=>el.className='',2300)},still?0:850);
-  log(`${label}: ${r.tot}  (${r.txt})${U.secret?' [secret]':''}`,'roll');if(!U.secret&&!o.quiet){lastRoll={n:r.tot,l:o.pub||label,id:Date.now()}}U.last=label+': '+r.tot;save();return r}
+  log(`${label}: ${r.tot}  (${r.txt})${U.secret?' [secret]':''}`,'roll');if(!U.secret&&!o.quiet){lastRoll={n:r.tot,l:o.pub||label,id:Date.now(),...(one===20||one===1?{c:one}:{})};omen(one===20||one===1?one:0)}U.last=label+': '+r.tot;save();return r}
 function roll(ex,label,o={}){const r=rollExpr(ex,o.adv??U.adv,o.crit);if(!r){toast('That roll did not parse','Try 2d6+3, 4d6kh3 or d20.');return null}return show(r,label||ex,o)}
 const gen=k=>String(pick(S.tables[k]?.length?S.tables[k]:TABLES[k]||[''])).replace(/\{(\w+)\}/g,(_,x)=>gen(x)).replace(/\ba (?=[aeiou])/g,'an ');
 
@@ -129,19 +132,20 @@ const warm=t=>{const k=textKey(t);if(DB&&recorded(k))recording(k).catch(()=>{})}
 async function loadVoice(){try{const d=await DB.doc('voice/index').get();if(d.exists&&d.data().v&&typeof d.data().v==='object'){REC=d.data().v;const l=await DB.doc('voice/lines').get();if(l.exists&&l.data().v)LINES=l.data().v;viC='';render();warm(S.scene.text)}}catch{}}
 const heard=n=>recorded('npc-'+n.id);
 const talking=(on,k='')=>{if(U.talk!==on||U.saying!==k){U.talk=on;U.saying=k;render()}};
-function hush(){talk++;TTS?.stop?.();self.speechSynthesis?.cancel();try{Snd.voice?.stop()}catch{}kw?.postMessage({type:'cancel'});talking(false)}
+function hush(){talk++;offAir();TTS?.stop?.();self.speechSynthesis?.cancel();try{Snd.voice?.stop()}catch{}kw?.postMessage({type:'cancel'});talking(false)}
 function kokoro(){if(kw)return kw;kw=new Worker('../k/worker.js?nt=1',{type:'module'});let told=0;kw.onmessage=e=>{const m=e.data,w=kwait.get(m.id);if(m.type==='audio'){kwait.delete(m.id);w?.res(m)}else if(m.type==='error'||m.type==='cancelled'){kwait.delete(m.id);w?.rej(new Error(m.message||'cancelled'))}else if(m.type==='progress'&&!told){told=1;toast('Fetching the voices','About 60 MB, once. After that they start quickly.')}};
   kw.onerror=()=>{for(const w of kwait.values())w.rej(new Error('The voice engine could not start.'));kwait.clear();kw=null};return kw}
-async function speak(text,v=U.narr,key){text=String(text||'').trim();if(!text&&!key)return;const k=key||textKey(text);hush();const me=talk;talking(true,k);
+async function speak(text,v=U.narr,key,who){text=String(text||'').trim();if(!text&&!key)return;const k=key||textKey(text);hush();const me=talk;talking(true,k);
   try{
-    if(DB&&recorded(k)){Snd.start();let ok=false;try{const b=await recording(k);if(me!==talk)return;const buf=await Snd.ac.decodeAudioData(b.slice().buffer);if(me!==talk)return;ok=true;await Snd.playBuf(buf)}catch{}if(ok||me!==talk||!text)return}
-    await live(text.slice(0,1900),v,me)}
-  finally{if(me===talk)talking(false)}}
+    if(DB&&recorded(k)){Snd.start();let ok=false;try{const b=await recording(k);if(me!==talk)return;const buf=await Snd.ac.decodeAudioData(b.slice().buffer);if(me!==talk)return;ok=true;onAir(who,text,buf.duration*1000,envOf(buf));await Snd.playBuf(buf)}catch{}if(ok||me!==talk||!text)return}
+    let up=0;await live(text.slice(0,1900),v,me,(r=1)=>{if(up||me!==talk)return;up=1;const g=envFrom(text.slice(0,1900),r);onAir(who,text,g.ms,g.env)})}
+  finally{if(me===talk){offAir();talking(false)}}}
 // anything typed on the night is read by a live voice; quoted speech inside narration gets a second one
-async function live(text,v,me){const L=voices(),c=L[num(v)%L.length],voice=c[0];
+async function live(text,v,me,begin=()=>{}){const L=voices(),c=L[num(v)%L.length],voice=c[0];
   try{if(TTS){const parts=v===U.narr?text.split(/["“]([^"”]+)["”]/):[text],o=CV[(num(v)+1)%CV.length];
+      let un=null;if(TTS.onState)un=TTS.onState(({state})=>{if(state==='speaking'){un?.();begin(c[2])}});else begin(c[2]);
       return await TTS.speak(parts.map((t,i)=>({text:t.trim(),voice:i%2?o[0]:voice,rate:i%2?o[2]:c[2]})).filter(p=>/[\p{L}\p{N}]/u.test(p.text)))}
-    if(onSite){Snd.start();const parts=text.match(/[^.!?\n]+[.!?]*["”']?\s*/g)||[text],mk=t=>new Promise((res,rej)=>{const id=++kid;kwait.set(id,{res,rej});kokoro().postMessage({type:'gen',id,text:t,voice,speed:.94/c[2]})});const jobs=parts.map(p=>p.trim()).filter(Boolean).map(mk);jobs.forEach(j=>j.catch(()=>{}));for(const j of jobs){const a=await j;if(me!==talk)return;await Snd.play(a.pcm,Math.round(a.sr*c[2]));if(me!==talk)return}return}
+    if(onSite){Snd.start();const parts=text.match(/[^.!?\n]+[.!?]*["”']?\s*/g)||[text],mk=t=>new Promise((res,rej)=>{const id=++kid;kwait.set(id,{res,rej});kokoro().postMessage({type:'gen',id,text:t,voice,speed:.94/c[2]})});const jobs=parts.map(p=>p.trim()).filter(Boolean).map(mk);jobs.forEach(j=>j.catch(()=>{}));for(const j of jobs){const a=await j;if(me!==talk)return;begin();await Snd.play(a.pcm,Math.round(a.sr*c[2]));if(me!==talk)return}return}
     toast('No voice here','Read this one yourself, or open the page signed in to claude.ai.')}
   catch(e){if(me===talk&&e?.code!=='viewer_stopped')toast('Could not speak that',e?.code==='rate_limited'?'Wait a moment, then try again.':'')}}
 
@@ -220,6 +224,7 @@ async function aiJson(kind){if(!Ask||U.busy)return;U.busy=true;U.out={k:kind,lab
   catch(e){aiFail(e)}U.busy=false;save();render()}
 
 /* ---------- starting up ---------- */
+let openedNow;const opened=new Promise(r=>openedNow=r); // settles once the saved campaign is on screen
 let PLAYER=['#player','#me'].includes(location.hash), overlay=false, view=null, pview=null;
 async function connect(){const C=self.claude;if(!C?.use)return;
   C.use('tts').then(t=>{if(t){TTS=t;render()}});C.use('downloads').then(d=>{Down=d});
@@ -232,7 +237,7 @@ async function connect(){const C=self.claude;if(!C?.use)return;
     if(got._rev>rev){const keep=got._rev;delete got._rev;S=tidy(JSON.parse(JSON.stringify(got)));rev=keep;for(const k in S)sent[k]=JSON.stringify(S[k]);store.set('state',S);store.set('rev',rev);render()}
     if(!q.metadata.fromCache)dbReady=true;else setTimeout(connectAgain,4000)}
   catch{toast('Saved in this browser only','Online saving did not answer.')}
-  loadBook();loadVoice();if(dbReady&&rev)flush();Net.out={};if(rev)publish();
+  openedNow();loadBook();loadVoice();if(dbReady&&rev)flush();Net.out={};if(rev)publish();
   try{db.collection('seats').onSnapshot(q=>q.docs.forEach(d=>seat(d.data(),d.id)),()=>{})}catch{}}
 // the script and maps live in their own owner-only collections; maps are fetched when first opened
 async function loadBook(){if(!S.book.length)return;try{const q=await DB.collection('book').get(),got={};q.docs.forEach(d=>got[d.id]=d.data().v);if(Object.keys(got).length){BOOK={...BOOK,...got};store.set('book',BOOK);render()}}catch{}}
