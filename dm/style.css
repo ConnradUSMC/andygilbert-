@@ -147,3 +147,4 @@ fieldset{border:0;padding:0;margin:0}legend{font:700 19px var(--disp);padding:0;
 @media(prefers-reduced-motion:reduce){.fx-drown i{transform:translateY(40%)}.fx-flash i,.fx-flicker i{opacity:.25}.fx-heart i{opacity:.6}}
 #stageui .row label.row{flex:0 0 auto;flex-wrap:nowrap;align-self:flex-end;min-height:44px}
 .pin .cnt circle{fill:#28665f;stroke:#fffaf0;stroke-width:2}.pin .cnt text{font:800 18px "Alegreya Sans",sans-serif;fill:#fff;stroke:none}
+#dock .stop{background:var(--teal);color:#0d2623;margin-right:8px}

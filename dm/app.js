@@ -105,17 +105,34 @@ function roll(ex,label,o={}){const r=rollExpr(ex,o.adv??U.adv,o.crit);if(!r){toa
 const gen=k=>String(pick(S.tables[k]?.length?S.tables[k]:TABLES[k]||[''])).replace(/\{(\w+)\}/g,(_,x)=>gen(x)).replace(/\ba (?=[aeiou])/g,'an ');
 
 /* ---------- voices: this app's own on the site, Claude's on claude.ai, the browser's otherwise ---------- */
-const KV=[['am_primary','Primary, deep narrator'],['bm_george','George, British'],['am_fenrir','Fenrir, gruff'],['af_nicole','Nicole, whispered'],['bf_emma','Emma, British'],['af_heart','Heart, warm'],['am_puck','Puck, lively'],['bm_fable','Fable, storyteller'],['af_sky','Sky, light'],['bf_isabella','Isabella, crisp']], CV=[['rounded','Rounded'],['buttery','Buttery'],['glassy','Glassy'],['airy','Airy']];
+const KV=[['am_primary','Primary, deep narrator'],['bm_george','George, British'],['am_fenrir','Fenrir, gruff'],['af_nicole','Nicole, whispered'],['bf_emma','Emma, British'],['af_heart','Heart, warm'],['am_puck','Puck, lively'],['bm_fable','Fable, storyteller'],['af_sky','Sky, light'],['bf_isabella','Isabella, crisp']], CV=[['rounded','Rounded, storyteller',.92],['buttery','Buttery, measured',.88],['rounded','Rounded, slow and heavy',.77],['airy','Airy, slow and strange',.77],['glassy','Glassy, composed',.95],['airy','Airy, warm',.95],['buttery','Buttery, quick',1.12],['buttery','Buttery, natural',1],['airy','Airy, quick',1.12],['glassy','Glassy, brisk',1.12]];
 const onSite=/github\.io$|^localhost$|^127\./.test(location.hostname);
-const voices=()=>TTS?CV:onSite?KV:[['','Browser voice']];
+const voices=()=>TTS?CV:onSite?KV:[['','No voice here']];
 let kw=null,kid=0,kwait=new Map(),talk=0;
-function hush(){talk++;TTS?.stop?.();self.speechSynthesis?.cancel();try{Snd.voice?.stop()}catch{}kw?.postMessage({type:'cancel'})}
+// Passages recorded ahead of time, one file each, in the campaign's owner-only `voice` collection.
+// A recording belongs to its exact words: change the passage and the live voice reads it instead.
+let REC={};const recs=new Map();
+function textKey(t){t=String(t||'').replace(/\s+/g,' ').trim();let o='';for(const seed of [0x811c9dc5,0x1000193]){let h=seed;for(let i=0;i<t.length;i++)h=Math.imul(h^t.charCodeAt(i),16777619)>>>0;o+=h.toString(16).padStart(8,'0')}return o}
+const recorded=k=>Object.hasOwn(REC,k)&&num(REC[k])>0;
+function recording(k){if(!recs.has(k)){const p=(async()=>{const parts=await Promise.all(Array.from({length:Math.min(40,num(REC[k]))},(_,i)=>DB.doc('voice/'+k+'-'+i).get())),bin=parts.map(d=>{if(!d.exists)throw Error('missing');return atob(d.data().b)}),out=new Uint8Array(bin.reduce((n,x)=>n+x.length,0));let o=0;for(const x of bin)for(let i=0;i<x.length;i++)out[o++]=x.charCodeAt(i);return out})();p.catch(()=>recs.delete(k));recs.set(k,p);if(recs.size>12)recs.delete(recs.keys().next().value)}return recs.get(k)}
+const warm=t=>{const k=textKey(t);if(DB&&recorded(k))recording(k).catch(()=>{})};
+async function loadVoice(){try{const d=await DB.doc('voice/index').get();if(d.exists&&d.data().v&&typeof d.data().v==='object'){REC=d.data().v;render();warm(S.scene.text)}}catch{}}
+const heard=n=>recorded('npc-'+n.id);
+const talking=on=>{if(U.talk!==on){U.talk=on;render()}};
+function hush(){talk++;TTS?.stop?.();self.speechSynthesis?.cancel();try{Snd.voice?.stop()}catch{}kw?.postMessage({type:'cancel'});talking(false)}
 function kokoro(){if(kw)return kw;kw=new Worker('../k/worker.js?nt=1',{type:'module'});let told=0;kw.onmessage=e=>{const m=e.data,w=kwait.get(m.id);if(m.type==='audio'){kwait.delete(m.id);w?.res(m)}else if(m.type==='error'||m.type==='cancelled'){kwait.delete(m.id);w?.rej(new Error(m.message||'cancelled'))}else if(m.type==='progress'&&!told){told=1;toast('Fetching the voices','About 60 MB, once. After that they start quickly.')}};
   kw.onerror=()=>{for(const w of kwait.values())w.rej(new Error('The voice engine could not start.'));kwait.clear();kw=null};return kw}
-async function speak(text,v=U.narr){text=String(text||'').trim().slice(0,1900);if(!text)return;hush();const me=talk,L=voices(),voice=L[num(v)%L.length][0];
-  try{if(TTS)return await TTS.speak(text,{voice});
-    if(onSite){Snd.start();const parts=text.match(/[^.!?\n]+[.!?]*["”']?\s*/g)||[text],mk=t=>new Promise((res,rej)=>{const id=++kid;kwait.set(id,{res,rej});kokoro().postMessage({type:'gen',id,text:t,voice,speed:1})});const jobs=parts.map(p=>p.trim()).filter(Boolean).map(mk);jobs.forEach(j=>j.catch(()=>{}));for(const j of jobs){const a=await j;if(me!==talk)return;await Snd.play(a.pcm,a.sr);if(me!==talk)return}return}
-    if(self.speechSynthesis){const u=new SpeechSynthesisUtterance(text);u.rate=.92;u.pitch=[.7,1,.6,1.2,1.1][num(v)%5];speechSynthesis.speak(u)}else toast('No voice here','This browser has no speech.')}
+async function speak(text,v=U.narr,key){text=String(text||'').trim();if(!text&&!key)return;hush();const me=talk;talking(true);
+  try{const k=key||textKey(text);
+    if(DB&&recorded(k)){Snd.start();let ok=false;try{const b=await recording(k);if(me!==talk)return;const buf=await Snd.ac.decodeAudioData(b.slice().buffer);if(me!==talk)return;ok=true;await Snd.playBuf(buf)}catch{}if(ok||me!==talk||!text)return}
+    await live(text.slice(0,1900),v,me)}
+  finally{if(me===talk)talking(false)}}
+// anything typed on the night is read by a live voice; quoted speech inside narration gets a second one
+async function live(text,v,me){const L=voices(),c=L[num(v)%L.length],voice=c[0];
+  try{if(TTS){const parts=v===U.narr?text.split(/["“]([^"”]+)["”]/):[text],o=CV[(num(v)+1)%CV.length];
+      return await TTS.speak(parts.map((t,i)=>({text:t.trim(),voice:i%2?o[0]:voice,rate:i%2?o[2]:c[2]})).filter(p=>/[\p{L}\p{N}]/u.test(p.text)))}
+    if(onSite){Snd.start();const parts=text.match(/[^.!?\n]+[.!?]*["”']?\s*/g)||[text],mk=t=>new Promise((res,rej)=>{const id=++kid;kwait.set(id,{res,rej});kokoro().postMessage({type:'gen',id,text:t,voice,speed:.94})});const jobs=parts.map(p=>p.trim()).filter(Boolean).map(mk);jobs.forEach(j=>j.catch(()=>{}));for(const j of jobs){const a=await j;if(me!==talk)return;await Snd.play(a.pcm,a.sr);if(me!==talk)return}return}
+    toast('No voice here','Read this one yourself, or open the page signed in to claude.ai.')}
   catch(e){if(me===talk&&e?.code!=='viewer_stopped')toast('Could not speak that',e?.code==='rate_limited'?'Wait a moment, then try again.':'')}}
 
 /* ---------- the world: time, clocks, tension ---------- */
@@ -124,7 +141,7 @@ function advance(min){const a=S.time,b=a+min;S.time=b;for(const c of S.clocks)if
   for(const e of S.events)if(!e.done&&e.at<=b){e.done=true;log(e.text,'story');toast('It is time',e.text)}
   for(let d=dayOf(a);d<dayOf(b)&&d<dayOf(a)+14;d++)S.factions.forEach(factionTurn)}
 function factionTurn(f){const r=die(6)+num(f.power),w=r>=9?'makes a major move':r>=6?'gains ground':r>=4?'is held up':'suffers a setback';if(r>=9)f.power=Math.min(6,num(f.power)+1);if(r<4)f.power=Math.max(0,num(f.power)-1);log(`${f.name} ${w}. Goal: ${f.goal}`,'world')}
-function goLive(b){S.beats.forEach(x=>{if(x.st==='live')x.st='done'});b.st='live';Object.assign(S.scene,{title:b.show||b.title,text:b.text,place:b.place||S.scene.place,weather:b.weather||S.scene.weather,mood:b.mood||S.scene.mood});log('Scene: '+b.title,'story');if(b.at&&S.places.some(p=>p.id===b.at)&&S.where!==b.at)arrive(b.at);S.table.view=S.table.view==='item'||S.table.view==='handout'?'scene':S.table.view}
+function goLive(b){S.beats.forEach(x=>{if(x.st==='live')x.st='done'});b.st='live';Object.assign(S.scene,{title:b.show||b.title,text:b.text,place:b.place||S.scene.place,weather:b.weather||S.scene.weather,mood:b.mood||S.scene.mood});warm(b.text);(b.to||[]).forEach(id=>warm(S.beats.find(x=>x.id===id)?.text));log('Scene: '+b.title,'story');if(b.at&&S.places.some(p=>p.id===b.at)&&S.where!==b.at)arrive(b.at);S.table.view=S.table.view==='item'||S.table.view==='handout'?'scene':S.table.view}
 function arrive(id){S.where=id;S.trail=[...S.trail.filter((x,i,a)=>i>=a.length-7),id];const p=S.places.find(p=>p.id===id);if(p)p.known=true}
 function fireCue(c){if(c.place)S.scene.place=c.place;if(c.weather)S.scene.weather=c.weather;if(c.mood)S.scene.mood=c.mood;if(c.text)S.scene.text=c.text;if(c.lamp)S.dark=c.lamp!=='lit';S.tension=clamp(S.tension+num(c.ten),0,10);if(c.sting){Snd.sting(c.sting);if(c.sting==='thunder'||c.sting==='roar')view?.thunder()}log('Cue: '+c.name,'story')}
 
@@ -205,7 +222,7 @@ async function connect(){const C=self.claude;if(!C?.use)return;
     if(got._rev>rev){const keep=got._rev;delete got._rev;S=tidy(JSON.parse(JSON.stringify(got)));rev=keep;for(const k in S)sent[k]=JSON.stringify(S[k]);store.set('state',S);store.set('rev',rev);render()}
     if(!q.metadata.fromCache)dbReady=true;else setTimeout(connectAgain,4000)}
   catch{toast('Saved in this browser only','Online saving did not answer.')}
-  loadBook();if(dbReady&&rev)flush();Net.out={};if(rev)publish();
+  loadBook();loadVoice();if(dbReady&&rev)flush();Net.out={};if(rev)publish();
   try{db.collection('seats').onSnapshot(q=>q.docs.forEach(d=>seat(d.data(),d.id)),()=>{})}catch{}}
 // the script and maps live in their own owner-only collections; maps are fetched when first opened
 async function loadBook(){if(!S.book.length)return;try{const q=await DB.collection('book').get(),got={};q.docs.forEach(d=>got[d.id]=d.data().v);if(Object.keys(got).length){BOOK={...BOOK,...got};store.set('book',BOOK);render()}}catch{}}

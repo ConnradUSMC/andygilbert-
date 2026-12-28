@@ -42,5 +42,6 @@ const Snd={on:false,vol:{amb:.7,mus:.5,fx:.8},beds:{},mood:'silence',
       coins:()=>{for(let i=0;i<10;i++){const d=i*.055+Math.random()*.05;this.note(3300+Math.random()*2200,t+d,.16,.1,'sine',f,.002);this.note(5400+Math.random()*2200,t+d,.1,.05,'sine',f,.002)}},
       dice:()=>{for(let i=0;i<6;i++)this.hit(t+.12+i*.11*(1-i*.05)+Math.random()*.03,1500+Math.random()*1500,.04,.3*(1-i*.12),'bandpass',f,2)}
     })[k]?.()},
-  play(pcm,sr){this.start();const a=this.ac,b=a.createBuffer(1,pcm.length,sr);b.copyToChannel(pcm,0);const s=a.createBufferSource();s.buffer=b;const g=a.createGain();g.gain.value=1.1;s.connect(g);g.connect(a.destination);this.voice=s;if(this.ac)this.mus.gain.setTargetAtTime(this.vol.mus*.35,a.currentTime,.2);return new Promise(r=>{s.onended=()=>{this.mus.gain.setTargetAtTime(this.vol.mus,a.currentTime,.4);r()};s.start()})}
+  play(pcm,sr){this.start();const b=this.ac.createBuffer(1,pcm.length,sr);b.copyToChannel(pcm,0);return this.playBuf(b)},
+  playBuf(b){this.start();const a=this.ac,s=a.createBufferSource();s.buffer=b;const g=a.createGain();g.gain.value=1.1;s.connect(g);g.connect(a.destination);this.voice=s;if(this.ac)this.mus.gain.setTargetAtTime(this.vol.mus*.35,a.currentTime,.2);return new Promise(r=>{s.onended=()=>{this.mus.gain.setTargetAtTime(this.vol.mus,a.currentTime,.4);r()};s.start()})}
 };
