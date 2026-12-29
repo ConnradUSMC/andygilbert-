@@ -28,7 +28,8 @@ const okPic=k=>/^g:[\w-]+$/.test(k||'')&&!!GAL[k.slice(2)];
 const mine=id=>(S.cid==='own'?'':S.cid+'-')+id;// a painting belongs to one person in one campaign
 const GUESS=new WeakMap;// kept beside the person, never inside, so it is not saved with the campaign
 function picOf(n){if(!n)return '';if(okPic(n.pic))return n.pic;if(n.id&&FACES[mine(n.id)])return 'd:'+mine(n.id);if(n.id&&Faces.busy)return '';const s=[n.name,n.role,n.look,n.cls].join('|');let g=GUESS.get(n);if(g?.s!==s)GUESS.set(n,g={s,k:matchFace(n)});return g.k}
-function heroKey(p){if(okPic(p.pic))return p.pic;if(FACES[mine(p.id)])return 'd:'+mine(p.id);if(Faces.busy)return '';const k=String(p.cls||'')+' '+String(p.note||'').slice(0,300);if(FAMILY.slice(0,14).some(f=>f[0].test(k.toLowerCase())))return matchFace({name:p.name+p.id,cls:k});const l=HEROIC();return l.length?'g:'+l[hashOf(p.name+p.id)%l.length]:''}
+function heroKey(p){if(okPic(p.pic))return p.pic;if(FACES[mine(p.id)])return 'd:'+mine(p.id);if(Faces.busy)return '';const k=String(p.cls||'')+' '+String(p.note||'').slice(0,300);if(FAMILY.slice(0,14).some(f=>f[0].test(k.toLowerCase())))return matchFace({name:p.name+p.id,cls:k});const l=HEROIC(),i=S.party.indexOf(p),used=i>0?S.party.slice(0,i).map(heroKey):[],at=hashOf(p.name+p.id);// no two of them share a face
+  for(let j=0;j<l.length;j++){const k='g:'+l[(at+j*5)%l.length];if(!used.includes(k))return k}return l.length?'g:'+l[at%l.length]:''}
 const beastKey=name=>{const k=mine('b-'+String(name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''));if(FACES[k])return 'd:'+k;
   // someone they have met keeps their own face in a fight
   const w=String(name||'').toLowerCase().split(/[^\p{L}']+/u).filter(x=>x&&x!=='the'),n=w.length>1&&S.npcs.find(n=>{const h=String(n.name).toLowerCase().split(/[^\p{L}']+/u);return w.every(x=>h.includes(x))});return n?picOf(n):''};

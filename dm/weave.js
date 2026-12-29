@@ -14,7 +14,7 @@ const Weave={sig:null,secs:[],memo:{},
   // a scene's own part of the script
   scene(b){if(!b?.bk)return[];const [d,i]=b.bk.split(':'),c=chapters(d).find(c=>c.secs.some(s=>s.i===+i));if(!c)return[];const one=c.secs.find(s=>s.i===+i);return(/^session \d+/i.test(one.h)?[one]:c.secs).filter(s=>s.b.length).map(s=>({...s,d}))},
   // the rest of what was written for a session: its other chapters, and what the other parts of the script say about it
-  plan(n){this.all();const d='s'+n,used=new Set(S.beats.filter(b=>num(b.s)===n&&b.bk).map(b=>{const [d,i]=b.bk.split(':');return d+chapters(d).find(c=>c.secs.some(s=>s.i===+i))?.i})),own=chapters(d).filter((c,i)=>i&&!used.has(d+c.i)).map(c=>({d,h:c.h,secs:c.secs.filter(s=>s.b.length)}));
+  plan(n){this.all();const d='s'+n,used=new Set(S.beats.filter(b=>num(b.s)===n&&b.bk).map(b=>{const [d,i]=b.bk.split(':');return d+chapters(d).find(c=>c.secs.some(s=>s.i===+i))?.i})),own=chapters(d).filter((c,i)=>i&&!used.has(d+c.i)).map(c=>({d,h:c.h,secs:c.secs.filter(s=>s.b.length).map(s=>({...s,d}))}));
     const re=new RegExp('\\bsessions? (\\d+)(?: to (\\d+))?','i'),far=this.secs.filter(s=>s.d!==d&&!/^s\d+$/.test(s.d)&&s.b.length&&(m=>m&&n>=+m[1]&&n<=+(m[2]||m[1]))(re.exec(s.h)));for(const doc of new Set(far.map(s=>s.d))){const l=far.filter(s=>s.d===doc),t=l[0].dt;own.push(l.length>1?{d:doc,h:t,secs:l}:{d:doc,h:l[0].h,from:t,secs:l})};return own.filter(c=>c.secs.length)},
   off(n){return this.all().find(s=>s.d==='s'+n&&/off (the )?script/i.test(s.h))}};
 // names in the script can be selected

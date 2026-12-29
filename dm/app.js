@@ -32,14 +32,34 @@ const saveUI=()=>{const {tab,adv,secret,narr,ask,tool,hello,paintw,face}=U;store
 /* ---------- saving, undo, and the players' copy ---------- */
 let undo=[],DB=null,Ask=null,TTS=null,Down=null,dbReady=false,saveT=0,sent={},writing=false,again=false;
 const chan='BroadcastChannel' in self?new BroadcastChannel('dmhud'):null;
-const snap=()=>{undo.push(JSON.stringify(S));if(undo.length>40)undo.shift()};
+const snap=()=>{undo.push({j:JSON.stringify(S),t:null});if(undo.length>40)undo.shift()};
 function mut(fn){snap();fn();save();render()}
 function save(){rev=Date.now();clearTimeout(saveT);saveT=setTimeout(flush,500);publish()}
+// The online copy is the one that counts. For each part of the campaign this browser remembers what it last agreed on
+// with the online copy, so it can tell its own changes from ones made on another device and never undoes either.
+const canon=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).sort((a,b)=>a[0]<b[0]?-1:1)):x)??'null';
+const seal=j=>{let h=5381;for(let i=0;i<j.length;i++)h=(h*33^j.charCodeAt(i))>>>0;return h.toString(36)+'.'+j.length};
+// what is about to be sent is noted first, so a page closed halfway through a save still knows its own work when it sees it
+const bootRev=rev,tried=store.get('tried',{});let agreed=store.get('agreed',null),isNew=!store.get('state',null)||!!store.get('new',0),stale=false,saveFail=0;
+if(isNew&&self.claude?.use)store.set('new',1);
+const agree=(k,j)=>{sent[k]=j;(agreed??={})[k]=seal(j)};
+function take(got){const r=got._rev,T={};delete got._rev;if(r===undefined)return 0;
+  for(const k in got){const g=canon(got[k]),m=canon(S[k]);
+    if(g!==m){const mine=isNew?false:!agreed?r<=bootRev:agreed[k]===seal(m)?false:[agreed[k],tried[k]].includes(seal(g))?true:r<=rev;if(!mine)T[k]=JSON.parse(g)}
+    agree(k,g)}
+  sent._r=r;isNew=false;store.set('new',0);const n=Object.keys(T).length;
+  if(n){S=tidy({...S,...T});undo.forEach(u=>u.t={...u.t,...T});Net.out={}}
+  if(!Object.keys(S).some(k=>canon(S[k])!==sent[k]))rev=r;store.set('agreed',agreed);store.set('state',S);store.set('rev',rev);return n}
+async function pull(){const q=await DB.collection('campaign').get();if(q.metadata?.fromCache)return null;const got={};q.docs.forEach(d=>got[d.id]=d.data().v);if(got._rev===undefined){isNew=false;store.set('new',0)}return take(got)}
+// another device has saved something: bring it in
+async function sync(){if(!dbReady)return;if(writing){stale=true;return}writing=true;stale=false;let n=0;try{n=await pull()}catch{}writing=false;
+  if(n){render();if(!sync.told){sync.told=1;toast('Updated from your other device','Both stay in step while they are open.')}}if(again||n&&rev!==sent._r){again=false;flush()}}
 async function flush(){store.set('state',S);store.set('rev',rev);if(!DB||!dbReady)return;if(writing){again=true;return}writing=true;
-  try{for(const k of Object.keys(S)){const j=JSON.stringify(S[k])??'null';if(sent[k]!==j){await DB.doc('campaign/'+k).set({v:JSON.parse(j)});sent[k]=j}}
-    if(sent._r!==rev){const r=rev;await DB.doc('campaign/_rev').set({v:r});sent._r=r}}
-  catch(e){if(!flush.told){flush.told=1;toast('Not saved online','Your campaign is still saved in this browser.')}}
-  writing=false;if(again){again=false;flush()}}
+  try{const c=await DB.doc('campaign/_rev').get();if(c.exists&&!c.metadata?.fromCache&&c.data().v!==sent._r&&await pull())render();
+    let n=0;for(const k of Object.keys(S)){const j=canon(S[k]);if(sent[k]!==j){tried[k]=seal(j);store.set('tried',tried);await DB.doc('campaign/'+k).set({v:JSON.parse(j)});agree(k,j);store.set('agreed',agreed);n++}}
+    if(n){sent._r=rev;await DB.doc('campaign/_rev').set({v:rev})}if(saveFail){saveFail=0;toast('Saved online again')}}
+  catch{sent._r=undefined;if(!saveFail++)toast('Not saved online yet','Your changes are kept in this browser. It will keep trying.');clearTimeout(saveT);saveT=setTimeout(flush,Math.min(60000,5000*saveFail))}
+  writing=false;if(again){again=false;flush()}else if(stale)sync()}
 addEventListener('pagehide',()=>{store.set('state',S);store.set('rev',rev)});
 let pubT=0,lastRoll=null,lastFx=null;
 const Air={show:null,say:null,mag:null}; // the curtain, who is speaking, and moments every screen shares
@@ -162,7 +182,7 @@ function advance(min){const a=S.time,b=a+min;S.time=b;for(const c of S.clocks)if
   for(const e of S.events)if(!e.done&&e.at<=b){e.done=true;log(e.text,'story');toast('It is time',e.text)}
   for(let d=dayOf(a);d<dayOf(b)&&d<dayOf(a)+14;d++)S.factions.forEach(factionTurn)}
 function factionTurn(f){const r=die(6)+num(f.power),w=r>=9?'makes a major move':r>=6?'gains ground':r>=4?'is held up':'suffers a setback';if(r>=9)f.power=Math.min(6,num(f.power)+1);if(r<4)f.power=Math.max(0,num(f.power)-1);log(`${f.name} ${w}. Goal: ${f.goal}`,'world')}
-function goLive(b){S.beats.forEach(x=>{if(x.st==='live')x.st='done'});b.st='live';Object.assign(S.scene,{title:b.show||b.title,text:b.text,place:b.place||S.scene.place,weather:b.weather||S.scene.weather,mood:b.mood||S.scene.mood});warm(b.text);(b.to||[]).forEach(id=>warm(S.beats.find(x=>x.id===id)?.text));log('Scene: '+b.title,'story');if(b.at&&S.places.some(p=>p.id===b.at)&&S.where!==b.at)arrive(b.at);S.table.view=S.table.view==='item'||S.table.view==='handout'?'scene':S.table.view}
+function goLive(b){S.beats.forEach(x=>{if(x.st==='live')x.st='done'});b.st='live';Object.assign(S.scene,{title:b.show||b.title,text:b.text,place:b.place||S.scene.place,weather:b.weather||S.scene.weather,mood:b.mood||S.scene.mood});warm(b.text);(b.to||[]).forEach(id=>warm(S.beats.find(x=>x.id===id)?.text));if(S.log.find(l=>/^(Scene: |Session \d+ begins)/.test(l.x))?.b!==b.id)log('Scene: '+b.title,'story');if(b.at&&S.places.some(p=>p.id===b.at)&&S.where!==b.at)arrive(b.at);S.table.view=S.table.view==='item'||S.table.view==='handout'?'scene':S.table.view}
 function arrive(id){S.where=id;S.trail=[...S.trail.filter((x,i,a)=>i>=a.length-7),id];const p=S.places.find(p=>p.id===id);if(p)p.known=true}
 function fireCue(c){if(c.place)S.scene.place=c.place;if(c.weather)S.scene.weather=c.weather;if(c.mood)S.scene.mood=c.mood;if(c.text)S.scene.text=c.text;if(c.lamp)S.dark=c.lamp!=='lit';S.tension=clamp(S.tension+num(c.ten),0,10);if(c.sting){Snd.sting(c.sting);if(c.sting==='thunder'||c.sting==='roar')view?.thunder()}log('Cue: '+c.name,'story')}
 
@@ -182,7 +202,7 @@ function sortInit(){const f=S.fight,c=f.units[f.turn];f.units.sort((a,b)=>num(b.
 function startFight(){const f=S.fight;for(const p of S.party)if(!f.units.some(u=>u.pid===p.id))f.units.push({id:uid(),pid:p.id,side:'pc',init:null});f.units.forEach(u=>{if(u.init==null)u.init=die(20)+num(ent(u).dex)});f.turn=0;sortInit();f.turn=0;f.on=true;f.round=1;S.scene.mood='battle';log('Battle begins: '+f.units.filter(u=>u.side==='foe').map(u=>u.name).join(', '),'story');Snd.sting('horn')}
 function nextTurn(){const f=S.fight;if(!f.units.length)return;const u=f.units[f.turn];if(u){const e=ent(u);e.conds=(e.conds||[]).filter(c=>{if(!c.r)return true;c.r--;if(!c.r)toast(e.name,'No longer '+c.n+'.');return c.r>0})}
   for(let i=0;i<f.units.length;i++){f.turn++;if(f.turn>=f.units.length){f.turn=0;f.round++}const v=f.units[f.turn];if(!(v.side==='foe'&&v.hp<=0))break}const v=f.units[f.turn],b=beast(v);if(b)v.leg=b.leg;if(v.pid&&ent(v).hp<=0)toast(ent(v).name+' makes a death save','10 or more succeeds.')}
-function loadFoes(l){let n=0;for(const [name,c] of l){const b=bestiary().find(b=>b.name===name);if(b){addFoe(b,clamp(num(c,1),1,20));n++}}return n}
+function loadFoes(l){let n=0;for(const [name,c] of l||[]){const b=bestiary().find(b=>b.name===name);if(b){addFoe(b,clamp(num(c,1),1,20));n++}}return n}
 function endFight(){const f=S.fight,xp=f.units.filter(u=>u.side==='foe'&&u.hp<=0).reduce((a,u)=>a+(beast(u)?.xp||0),0);log(`Battle ends after ${f.round} rounds. ${xp} XP earned${S.party.length?', '+Math.floor(xp/S.party.length)+' each':''}.`,'story');toast('The battle ends',xp+' XP earned'+(S.party.length?', '+Math.floor(xp/S.party.length)+' each.':'.'));S.fight={on:false,round:0,turn:0,units:[]};if(S.map)S.map.tokens=S.map.tokens.filter(t=>t.side==='pc');S.scene.mood='calm'}
 function attack(u,i,id){const b=beast(u),a=b?.atk[i];if(!a)return;const tu=S.fight.units.find(x=>x.id===id),t=tu&&ent(tu);
   if(a.hit==null){const r=roll(a.dmg==='0'?'d20':a.dmg,`${u.name}, ${a.n}`,{adv:0,pub:`${shown(u)}, ${a.n}`});if(r&&a.dmg!=='0')U.pend={id,n:r.tot,half:true,by:u.name+"'s "+a.n};toast(a.n,a.note);return}
@@ -217,18 +237,18 @@ const PROMPTS={
   world:['What is the world doing?','Name three things happening right now, away from the party, that come from what characters, factions and places here already want. One sentence each, on separate lines. At least one should be small and human. Then, on a new line starting "They will notice:", the first sign of one of them.'],
   villain:['What is the villain doing?','Say what the main opposition is doing right now, off screen, in response to the recent events. Four sentences at most. End with the sign of it the players will notice first.']};
 let aiCtl=null;
-async function ai(key,extra){if(!Ask||U.busy)return;const [l,p]=PROMPTS[key]||['In character',''];U.busy=true;U.out={k:key,label:l,t:'Thinking...'};U.tab=key==='reply'||key==='world'?U.tab:'direct';render();$('#aiout')?.scrollIntoView({block:'nearest'});aiCtl=new AbortController();
+async function ai(key,extra){if(!Ask||U.busy)return;const [l,p]=PROMPTS[key]||['In character',''];U.busy=true;U.out={k:key,label:l,t:'Thinking...'};U.tab=key==='reply'||key==='world'?U.tab:'direct';render();reveal();aiCtl=new AbortController();
   try{const r=await Ask(SYS+ctx()+'\n\nTask: '+(extra||p.replace('{ask}',U.ask||'something nobody planned for')),{signal:aiCtl.signal,onText:({text})=>{U.out.t=text;const e=$('#aiout');if(e)e.textContent=text}});U.out.t=r.text;if(key==='react')log('The players: '+U.ask,'story')}
-  catch(e){aiFail(e)}U.busy=false;save();render()}
+  catch(e){aiFail(e)}U.busy=false;save();render();reveal()}
 function aiFail(e){if(e?.code==='not_granted'){Ask=null;U.out=null;toast('Claude is not available here','The fate tables still work.');return}U.out=e?.text?{...U.out,t:e.text}:null;if(!aiCtl?.signal.aborted)toast('No answer that time',e?.code==='rate_limited'?'Too many requests. Wait a minute, then try again.':'Try again.')}
-async function aiJson(kind){if(!Ask||U.busy)return;U.busy=true;U.out={k:kind,label:kind==='next'?'Where this could go':kind==='item'?'An object':'An encounter',t:'Thinking...'};render();aiCtl=new AbortController();
+async function aiJson(kind){if(!Ask||U.busy)return;U.busy=true;U.out={k:kind,label:kind==='next'?'Where this could go':kind==='item'?'An object':'An encounter',t:'Thinking...'};render();reveal();aiCtl=new AbortController();
   try{if(kind==='next'){const r=await Ask.json(SYS+ctx()+`\n\nTask: propose three different next scenes that follow from the live beat: one that raises the danger, one that deepens a character, one nobody expects. Answer with only a JSON array of three objects: {"title": up to 6 words, "text": read-aloud narration of 30 to 50 words, "note": what the DM needs to know in one or two sentences, "place": one of ${PLACES.map(p=>p[0]).join('|')}, "weather": one of ${WEATHERS.map(p=>p[0]).join('|')}, "mood": one of ${MOODS.map(p=>p[0]).join('|')}}`,{signal:aiCtl.signal});
       const a=(Array.isArray(r)?r:r?.scenes||[]).slice(0,3).map(o=>({title:String(o.title||'A new scene'),text:String(o.text||''),note:String(o.note||''),place:PLACES.some(p=>p[0]===o.place)?o.place:S.scene.place,weather:WEATHERS.some(p=>p[0]===o.weather)?o.weather:'clear',mood:MOODS.some(p=>p[0]===o.mood)?o.mood:'mystery'}));if(!a.length)throw{};U.out={k:'next',label:'Where this could go',opts:a}}
     else if(kind==='item'){const r=await Ask.json(SYS+ctx()+`\n\nTask: invent one object the party could find in this scene. It should feel handmade and strange, tie to a thread already in play, and do something small but useful. ${U.d.wish?'The dungeon master asked for: '+U.d.wish+'. ':''}Answer with only JSON: {"name": up to 5 words, "text": what a player sees or knows when they hold it, up to 40 words, "hid": the truth only the dungeon master knows, up to 40 words, "art": one of ${Object.keys(ART).join('|')}, "tint": one of ${Object.keys(TINTS).join('|')}, "of": number of charges or 0}`,{signal:aiCtl.signal});
       if(!r?.name)throw{};U.out=null;U.d.wish='';U.busy=false;save();render();edit('items','new',{name:cut(r.name,80),text:cut(r.text),hid:cut(r.hid),art:ART[r.art]?r.art:'mystery',tint:TINTS[r.tint]?r.tint:'brass',of:clamp(num(r.of),0,20),uses:clamp(num(r.of),0,20),s:num(S.session)});return}
     else{const b=budget(),r=await Ask.json(SYS+ctx()+`\n\nTask: build a fight that fits this scene. XP budget: about ${b.m} for moderate, ${b.h} for high; aim between them. Use only these monsters, by exact name, the campaign's own first: ${bestiary().map(x=>x.name+' ('+x.xp+' XP)').join(', ')}. Answer with only JSON: {"monsters":[{"name":"","count":1}],"plan":"how they fight and what they want, two sentences","ground":"one feature of the terrain that matters, one sentence"}`,{signal:aiCtl.signal});
       const ms=(r?.monsters||[]).map(m=>[bestiary().find(x=>x.name.toLowerCase()===String(m.name).toLowerCase()),clamp(num(m.count,1),1,12)]).filter(m=>m[0]);if(!ms.length)throw{};snap();ms.forEach(m=>addFoe(...m));U.tab='fight';U.out={k:'plan',label:'Battle plan',t:ms.map(m=>m[1]+' '+m[0].name).join(', ')+'\n\n'+String(r.plan||'')+'\n\n'+String(r.ground||'')}}}
-  catch(e){aiFail(e)}U.busy=false;save();render()}
+  catch(e){aiFail(e)}U.busy=false;save();render();reveal()}
 
 /* ---------- starting up ---------- */
 let openedNow;const opened=new Promise(r=>openedNow=r); // settles once the saved campaign is on screen
@@ -236,23 +256,27 @@ let PLAYER=['#player','#me'].includes(location.hash), overlay=false, view=null, 
 async function connect(){const C=self.claude;if(!C?.use)return;
   C.use('tts').then(t=>{if(t){TTS=t;render()}});C.use('downloads').then(d=>{Down=d});
   C.use('sample').then(s=>{if(s){Ask=s;render()}});
-  const [db,user]=await Promise.all([C.use('db'),C.use('user')]);if(!db)return;DB=db;
+  const [db,user]=await Promise.all([C.use('db'),C.use('user')]);if(!db){openedNow();Boot.down();if(rev)store.set('new',0);return}DB=db;
   let own=null;try{own=user?await user.isOwner():null}catch{}try{U.uid=await user?.id()}catch{}try{U.can=await user?.can('data.write')}catch{}
-  if(own===false&&!PLAYER)startPlayer(true);
-  if(PLAYER){netPlayer();return}
-  try{const q=await db.collection('campaign').get(),got={};q.docs.forEach(d=>got[d.id]=d.data().v);
-    if(got._rev>rev){const keep=got._rev;delete got._rev;S=tidy(JSON.parse(JSON.stringify(got)));rev=keep;for(const k in S)sent[k]=JSON.stringify(S[k]);store.set('state',S);store.set('rev',rev);render()}
-    if(!q.metadata.fromCache)dbReady=true;else setTimeout(connectAgain,4000)}
-  catch{toast('Saved in this browser only','Online saving did not answer.')}
-  openedNow();loadBook();loadVoice();Faces.load();if(dbReady)loadMore();if(dbReady&&rev)flush();Net.out={};if(rev&&!Faces.busy)publish();
+  if(own===false&&!PLAYER){Boot.down();startPlayer(true)}
+  if(PLAYER){openedNow();netPlayer();return}
+  loadVoice();Faces.load();
+  for(let n=0;!dbReady;n++){let k=null;try{k=await Promise.race([pull(),new Promise((_,no)=>setTimeout(no,15000))])}catch{}
+    if(k!==null){dbReady=true;if(k)render();break}
+    if(!n)toast('Your saved campaign has not answered yet','It will keep trying. Changes are kept in this browser until then.');await new Promise(r=>setTimeout(r,Math.min(30000,2500*2**n)))}
+  openedNow();Boot.down();loadBook();loadMore();if(rev)flush();Net.out={};if(rev&&!Faces.busy)publish();
+  try{db.doc('campaign/_rev').onSnapshot(s=>{if(s.exists&&!s.metadata?.fromCache&&s.data().v!==sent._r)sync()},()=>{})}catch{}
   try{db.collection('seats').onSnapshot(q=>q.docs.forEach(d=>seat(d.data(),d.id)),()=>{})}catch{}}
+// on a device that has never held the campaign, nothing can be touched until the real one is here
+const Boot={el:null,up(){if(!isNew||!self.claude?.use||PLAYER)return;const e=this.el=document.createElement('div');e.id='boot';e.setAttribute('role','status');e.innerHTML='<p>Opening your campaign</p>';document.body.append(e);$('#hud').inert=true;
+  this.t=setTimeout(()=>{if(this.el)e.innerHTML='<p>Your campaign is taking a while to answer</p><p class="dim">It opens by itself as soon as it does.</p><button type="button" id="bootgo">Look at the sample while you wait</button>';$('#bootgo')?.addEventListener('click',()=>this.down())},10000)},
+  down(){clearTimeout(this.t);this.el?.remove();this.el=null;$('#hud').inert=false}};
 // the script and maps live in their own owner-only collections; maps are fetched when first opened
 async function loadBook(){if(!S.book.length)return;try{const q=await DB.collection('book').get(),got={};q.docs.forEach(d=>got[d.id]=d.data().v);if(Object.keys(got).length){BOOK={...BOOK,...got};store.set('book',BOOK);render()}}catch{}}
 async function loadPic(id){if(PICS[id]!==undefined||!DB)return;PICS[id]='';try{const d=await DB.doc('pics/'+id).get();if(d.exists)PICS[id]=d.data().v;else delete PICS[id]}catch{delete PICS[id]}render()}
 // story written after a campaign was saved is added to it once, and never replaces anything the DM has changed
-async function loadMore(){try{const q=await DB.collection('more').get();let n=0;for(const d of q.docs){const a=d.data();if(S.more.includes(d.id)||!a.v||!S.beats.some(b=>b.id===a.has))continue;for(const k in a.v)if(Array.isArray(a.v[k])){if(!Array.isArray(S[k]))continue;for(const x of a.v[k]){const have=S[k].find(y=>y.id===x.id);if(!have){S[k].push(x);n++}else for(const f in x)if(have[f]===undefined||have[f]===''){have[f]=x[f];n++}}}else if(S[k]==null){S[k]=a.v[k];n++}S.more.push(d.id)}if(n){S=tidy(S);save();render();toast('More of your story is in','Nothing you changed was touched. Read it all under Story, The whole story.')}}catch(e){console.warn(e)}}
+async function loadMore(){try{const q=await DB.collection('more').get();let n=0;for(const d of q.docs){const a=JSON.parse(JSON.stringify(d.data()));if(S.more.includes(d.id)||!a.v||!S.beats.some(b=>b.id===a.has))continue;for(const k in a.v)if(Array.isArray(a.v[k])){if(!Array.isArray(S[k]))continue;for(const x of a.v[k]){const have=S[k].find(y=>y.id===x.id);if(!have){S[k].push(x);n++}else for(const f in x)if(have[f]===undefined||have[f]===''){have[f]=x[f];n++}}}else if(S[k]==null){S[k]=a.v[k];n++}S.more.push(d.id)}if(n){S=tidy(S);save();render();toast('More of your story is in','Nothing you changed was touched. Read it all under Story, The whole story.')}}catch(e){console.warn(e)}}
 async function keepExtras(book,pics,faces){for(const k in faces||{})if(/^[\w-]{1,40}$/.test(k)&&okImg(faces[k]?.v))await Faces.keep(k,{v:faces[k].v,lm:cleanLm(faces[k].lm)});const ok=x=>/^data:image\/(webp|jpeg|png);base64,[\w+/=]+$/.test(x),id=k=>/^[\w-]{1,40}$/.test(k);
   for(const k in book||{})if(id(k)&&Array.isArray(book[k]?.secs))BOOK[k]={title:String(book[k].title||k),secs:book[k].secs.map(s=>({l:num(s.l,2),h:String(s.h||''),b:(Array.isArray(s.b)?s.b:[]).map(b=>[String(b[0]),Array.isArray(b[1])?b[1].map(String):String(b[1]??'')])}))};
   for(const k in pics||{})if(id(k)&&ok(pics[k]))PICS[k]=pics[k];store.set('book',BOOK);if(!DB)store.set('pics',PICS);
   if(DB&&dbReady)try{for(const k in book||{})if(BOOK[k])await DB.doc('book/'+k).set({v:BOOK[k]});for(const k in pics||{})if(PICS[k])await DB.doc('pics/'+k).set({v:PICS[k]})}catch{toast('Some of it was not saved online','The script and maps are still open here.')}}
-async function connectAgain(){try{const q=await DB.doc('campaign/_rev').get();if(!q.metadata.fromCache&&!(q.exists&&q.data().v>rev)){dbReady=true;flush();loadMore()}else if(q.exists&&q.data().v>rev)toast('A newer copy exists','Reload to open the version saved on your other device.')}catch{}}

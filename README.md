@@ -34,7 +34,7 @@ A control room for running a fifth-edition campaign.
 
 Player views: `/dm/#player` is the big screen, `/dm/#me` is one player's own page with their pack, journal, dice and notes. Here they work in other windows of the same browser. On claude.ai the same files let players join from their own phones.
 
-The campaign is saved in the browser; use Menu to save it to a file.
+The campaign is saved in the browser; use Menu to save it to a file. On claude.ai it is also saved online: devices that are open together stay in step, each remembers what it last agreed on with the online copy so neither undoes the other, and a device that has never held the campaign waits for it before anything can be touched. Sessions has a button that starts the current session over after a practice run.
 
 ## Credits
 - Voices: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0), run with [kokoro-js](https://github.com/hexgrad/kokoro) and ONNX Runtime Web.

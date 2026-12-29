@@ -1,6 +1,6 @@
 // All sound is made live in the browser: weather, places, music and effects. Nothing is downloaded.
 const Snd={on:false,vol:{amb:.7,mus:.5,fx:.8},beds:{},mood:'silence',
-  start(){ if(this.ac){this.ac.resume();return} const A=window.AudioContext||window.webkitAudioContext;if(!A)return;const a=this.ac=new A();
+  start(){ if(this.ac){this.ac.resume();return} const A=window.AudioContext||window.webkitAudioContext;if(!A)return;const a=this.ac=new A();try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}/* an iPhone on silent still plays it */
     this.master=a.createGain();const c=a.createDynamicsCompressor();this.master.connect(c);c.connect(a.destination);
     const n=a.createBuffer(1,a.sampleRate*4,a.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;this.noise=n;
     const ir=a.createBuffer(2,a.sampleRate*3,a.sampleRate);for(let ch=0;ch<2;ch++){const x=ir.getChannelData(ch);for(let i=0;i<x.length;i++)x[i]=(Math.random()*2-1)*Math.pow(1-i/x.length,2.6)}
