@@ -148,7 +148,9 @@ const BLANK = () => ({cid:uid(),
   // things players can hold, what they are trying to do, and where everything is
   items:[], quests:[], places:[], land:[], trail:[], where:'', worldpic:null, purse:0, kinds:[],
   // the people at the table: who plays whom, what they asked for, private words to them, and rolls you called for
-  seats:{}, seen:{}, inbox:[], whispers:[], calls:[], look:'letter'
+  seats:{}, seen:{}, inbox:[], whispers:[], calls:[], look:'letter',
+  // where each session was left, so it can be picked up again
+  marks:{}
 });
 const KINDS=[['story','Story'],['clue','Clue'],['promise','Promise'],['quote','Said aloud'],['choice','Choice'],['loot','Found'],['person','Someone new'],['place','Somewhere new'],['death','Death'],['world','The world'],['note','Reminder'],['fight','Fight'],['roll','Roll']];
 const FX=[['quake','Shake the ground'],['flash','Lightning'],['flicker','Lights flicker'],['heart','Heartbeat'],['drown','Water rises'],['blood','Blood'],['words','Words in the dark']];
