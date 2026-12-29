@@ -110,11 +110,21 @@ const parts={};
 function vNav(){const g=navOf(U.tab),q=S.inbox.length+Object.keys(U.knock).length;return `<div class="tabs">${NAV.map(n=>`<button type="button" data-a="nav:${n[0]}" aria-current="${n===g}">${icon(n[0])}<span>${n[1]}</span>${n[0]==='run'&&q?`<em>${q}</em>`:''}</button>`).join('')}</div>`}
 const vSubs=()=>{const l=subs(navOf(U.tab));return l.length>1?`<div class="subs">${l.map(t=>`<button type="button" data-a="tab:${t}" aria-current="${U.tab===t}">${SUB[t]}</button>`).join('')}</div>`:''};
 function put(id,html){const el=$('#'+id);if(parts[id]===html)return;parts[id]=html;el.innerHTML=html}
+// what the players have on their screens, shown at the top whenever it is not the scene itself
+const SEEN={world:['Your players see the world map.','the world map'],map:['Your players see the battle map.','the battle map'],handout:['Your players see this letter.','the letter'],item:['Your players see this object.','the object'],black:['Your players’ screens are dark.']};
+const flatMap=o=>worldSvg(worldDoc(),o).replace(/ data-pin="[^"]*" tabindex="0" role="button"/g,'');
+const nearMap=()=>{const P=S.places.filter(p=>p.known),X=P.map(p=>num(p.x)),Y=P.map(p=>num(p.y)),a=Math.min(...X)-110,b=Math.max(...X)+110,c=Math.min(...Y)-90,d=Math.max(...Y)+50,w=Math.max(420,b-a),h=Math.max(300,d-c);return flatMap({big:1}).replace('viewBox="0 0 1000 710"',`viewBox="${[(a+b-w)/2,(c+d-h)/2,w,h].map(n=>n.toFixed()).join(' ')}"`)};
+function vSeen(){const v=table().view,c=SEEN[v];if(!c)return '';const i=v==='item'&&S.items.find(i=>i.id===S.table.item),full=v==='map'&&['fight','map'].includes(U.tab);
+  const pic=full||v==='map'&&!S.map.fog.includes('1')?'':v==='world'?nearMap():v==='map'?'<canvas id="seenmap"></canvas>':v==='handout'?`<span class="paper ${/^\w+$/.test(S.look||'')?S.look:'letter'}">${esc(S.handout)}</span>`:i?`<span class="sit">${itemArt(i)}<b>${esc(i.name)}</b></span>`:'';
+  return `<div class="svc"><p>${v==='map'&&!S.map.fog.includes('1')?'Your players see the battle map, still dark. Move a hero to light it.':c[0]}</p>${v==='black'?btn('view:scene','Show the scene again'):full?'':v==='map'?btn('closer','Open the map'):btn('closer','Look closer','',`aria-label="Look closer at ${c[1]}"`)}</div>${pic?`<button type="button" class="svp ${v}" data-a="closer" tabindex="-1" aria-hidden="true">${pic}</button>`:''}`}
+function closerDlg(){const v=table().view,d=$('#dlg'),i=v==='item'&&S.items.find(i=>i.id===S.table.item);if(v==='map')return A.tab('map');if(!SEEN[v]||v==='black')return;
+  d.innerHTML=`<div class="row" style="flex-wrap:nowrap"><h2 class="grow">What your players see</h2>${X('close','Close')}</div>${v==='world'?`<div class="wmap">${flatMap()}</div>`:v==='handout'?readable(S.handout,S.look):i?`<div class="sit big">${itemArt(i)}<h3>${esc(i.name)}</h3><p>${esc(pubItem(i).text)}</p></div>`:''}<div class="row">${btn('seenback','Back to the scene','hot')}${v==='world'?btn('seenopen','Open World'):''}</div>`;if(!d.open)d.showModal()}
 function render(){if(PLAYER)return;const a=document.activeElement,id=a?.id,ss=a?.selectionStart,se=a?.selectionEnd,val=a&&'value' in a?a.value:null,bd=$('#board'),bl=bd?.scrollLeft,bt=bd?.scrollTop,pl=$('#party').scrollLeft,key=a?.dataset?.a;
-  $('#hud').dataset.tab=U.tab;$('#hud').classList.toggle('po',!!U.po);$('#hud').classList.toggle('side',!!(U.vox||U.mag));$('#dock').className=U.d.dtray?'open':'';$('#vox').hidden=!U.vox&&!U.mag;$('#vox').setAttribute('aria-label',U.mag?'Magic':'Voices');const vs=$('#vox .scr')?.scrollTop,vx=$('#vox .strip')?.scrollLeft;put('top',vTop());put('stageui',vStage());put('party',vParty());put('pulse',vPulse());put('tabs',vNav()+(sesWide.matches?'':vSes()));put('subs',vAway()+vSubs());put('view',(U.tab==='run'&&away()?vLook:V[U.tab]||V.run)());put('dock',vDock());put('vox',U.mag?vMagic():vVox());Alive.scan();if(vs)$('#vox .scr').scrollTop=vs;if(vx)$('#vox .strip').scrollLeft=vx;
+  $('#hud').dataset.tab=U.tab;$('#hud').classList.toggle('po',!!U.po);$('#hud').classList.toggle('side',!!(U.vox||U.mag));$('#dock').className=U.d.dtray?'open':'';$('#vox').hidden=!U.vox&&!U.mag;$('#vox').setAttribute('aria-label',U.mag?'Magic':'Voices');const vs=$('#vox .scr')?.scrollTop,vx=$('#vox .strip')?.scrollLeft;put('top',vTop());put('stageui',vStage());put('seen',vSeen());$('#stage').dataset.view=table().view;put('party',vParty());put('pulse',vPulse());put('tabs',vNav()+(sesWide.matches?'':vSes()));put('subs',vAway()+vSubs());put('view',(U.tab==='run'&&away()?vLook:V[U.tab]||V.run)());put('dock',vDock());put('vox',U.mag?vMagic():vVox());Alive.scan();if(vs)$('#vox .scr').scrollTop=vs;if(vx)$('#vox .strip').scrollLeft=vx;
   if($('#board')){if(bl!=null&&U.bs===act()){$('#board').scrollLeft=bl;$('#board').scrollTop=bt}else{U.bs=act();const b=onBoard(),x=b.find(x=>x.id===U.sel)||b.find(x=>x.st==='live')||sesStop(act())||b.find(x=>x.st!=='done')||b[0],B=$('#board');if(x){B.scrollLeft=num(x.x)-B.clientWidth/2+100;B.scrollTop=num(x.y)-B.clientHeight/2+40}}}$('#party').scrollLeft=pl;
   if(a&&!document.contains(a)){const n=id?document.getElementById(id):key?document.querySelector(`[data-a="${CSS.escape(key)}"]`):null;if(n){n.focus({preventScroll:true});if(ss!=null&&'value' in n){if(['aoe','rx','addn'].includes(id)||id?.startsWith('res-'))n.value=val;try{n.setSelectionRange(ss,se)}catch{}}}}
-  scene();if($('#gm'))drawMap()}
+  scene();if($('#gm'))drawMap();seenMap()}
+function seenMap(){const c=$('#seenmap'),m=c&&table().map;if(m)GMap.draw(c,m,{player:true})}
 function scene(){const s={place:S.scene.place,weather:S.scene.weather,mood:S.scene.mood,hour:S.time%DAY/60,tension:S.tension,dark:!!S.dark,sea:seaLevel()};view.set(s);Snd.apply(s)}
 function drawMap(x={}){const c=$('#gm'),f=S.fight,u=f.on&&f.units[f.turn];if(c&&S.map)GMap.draw(c,S.map,{cur:u?.pid||u?.id,...x})}
 
@@ -165,7 +175,7 @@ const A={
  tab(t){if(!SUB[t])t='run';U.tab=t;U.d['last_'+navOf(t)[0]]=t;saveUI();render();const y=$('#mid').getBoundingClientRect().top;if(y<0)scrollTo({top:0})},
  undo(){if(undo.length){const {seats,seen,inbox}=S;const u=undo.pop();S=tidy({...JSON.parse(u.j),...u.t&&JSON.parse(JSON.stringify(u.t))});Object.assign(S,{seats,seen,inbox});save();render()}},
  find(){openPal()}, sound(){Snd.toggle(!Snd.on);render()}, say(){speak(S.scene.text,undefined,'','scene')}, hush(){hush()},
- blackout(){setView(S.table.view==='black'?'scene':'black')}, view(v){setView(v)},
+ blackout(){setView(S.table.view==='black'?'scene':'black')}, view(v){setView(v)}, closer(){closerDlg()}, seenback(){$('#dlg').close();setView('scene')}, seenopen(){$('#dlg').close();A.tab('world')},
  screen(){if(!self.claude?.use){const w=open('#player','dmplayer','width=1280,height=720');if(w){publish();return}}overlay=true;fxSeen.fx=null;Room.seen={};ME.w=worldDoc();drawPlayer(table());$('#player').requestFullscreen?.().catch(()=>{})},
  screenoff(){overlay=false;$('#player').hidden=true;$('#player').innerHTML='';pview?.stop();pview=null;Lips.stop('tv');if(document.fullscreenElement)document.exitFullscreen()},
  undoit(){$('#dlg').close();A.undo()},
@@ -177,7 +187,12 @@ const A={
 <div class="dsec"><h3>Keys</h3><dl class="keys">${[['Find anything',['Ctrl','K']],['Undo',['Ctrl','Z']],['Log an event',['L']],['Voices',['V']],['Magic',['M']],...(sesOn()?[['Last or next session',['[',']']]]:[]),['Next turn',['N']],['Roll a d20',['R']],['Blackout',['B']],['Switch section',['1','7']]].map(([t,k])=>`<div><dt>${t}</dt><dd>${k[0]==='1'?'<kbd>1</kbd> to <kbd>7</kbd>':k.map(x=>`<kbd>${x}</kbd>`).join('')}</dd></div>`).join('')}</dl><p class="dim sm" style="margin-top:10px">On a Mac, use Command in place of Ctrl.</p></div>`;d.showModal()},
  close(){$('#dlg').close()},
  newsession(){if(actOf(num(S.session)+1)){$('#dlg').close();return A.play(num(S.session)+1)}mut(()=>{S.session=num(S.session)+1;log('Session '+S.session+' begins','story')});$('#dlg').close();toast('Session '+S.session)},
- async export(){await loadAllPics();const data=JSON.stringify({...S,_book:Object.fromEntries(S.book.filter(b=>BOOK[b.id]).map(b=>[b.id,BOOK[b.id]])),_pics:Object.fromEntries(S.pics.filter(p=>PICS[p.id]).map(p=>[p.id,PICS[p.id]])),_faces:Faces.all()}),fn=S.name.replace(/[^\w -]/g,'').trim().replace(/ +/g,'-').toLowerCase()+'.json';if(Down){try{await Down.save({filename:fn,data})}catch{}}else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=fn;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}},
+ async export(){if(exporting)return;exporting=true;$('#dlg').close();toast('Getting your file ready','Your whole campaign goes in, with its script, maps and faces.','file');
+  try{await Promise.all([loadAllPics(),DB&&S.book.some(b=>!BOOK[b.id])?loadBook():0]);const gone=S.pics.filter(p=>!PICS[p.id]).length+S.book.filter(b=>!BOOK[b.id]).length;
+    const data=JSON.stringify({...S,_book:Object.fromEntries(S.book.filter(b=>BOOK[b.id]).map(b=>[b.id,BOOK[b.id]])),_pics:Object.fromEntries(S.pics.filter(p=>PICS[p.id]).map(p=>[p.id,PICS[p.id]])),_faces:Faces.all()}),fn=S.name.replace(/[^\w -]/g,'').trim().replace(/ +/g,'-').toLowerCase()+'.json';
+    if(Down)await Down.save({filename:fn,data});else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=fn;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+    if(gone)toast('Saved, but not everything is in it',`${gone} of your maps or script pages could not be fetched. Check your connection and save again.`,'file');else toast('Your campaign file is saved','Open it again from Menu, Open a file.','file')}
+  catch(e){const c=e?.code;if(c==='declined')toast('Nothing was saved','','file');else if(c==='host_unavailable')toast('This app cannot save files','Open your HUD in a browser and save from there.','file');else toast('The file was not saved','Try again in a moment.','file')}finally{exporting=false}},
  copyjson(){copy(JSON.stringify(S));if(S.book.length)toast('Copied without the script','The script and maps stay in your saved campaign.')}, import(){$('#imp').click()},
  blank(){ask('Replace this campaign with a blank one?','Start blank',()=>{mut(()=>S=tidy(BLANK()));toast('A blank page','Undo brings the old campaign back.')})},
  sample(){ask('Replace this campaign with the sample?','Load the sample',()=>mut(()=>S=tidy(SAMPLE())))},
@@ -231,7 +246,8 @@ const A={
 Object.assign(A,A2,A3,A4);
 function amt(id,s){const n=Math.abs(parseInt(U.amt[id]));if(!n){toast('Enter an amount first');$('#amt-'+id)?.focus();return}U.amt[id]='';const f=document.activeElement;if(f?.dataset?.amt)f.value='';mut(()=>hurt(who(id),n*s))}
 const copy=t=>navigator.clipboard.writeText(t).then(()=>toast('Copied'),()=>toast('Copying was blocked'));
-async function loadAllPics(){for(const p of S.pics)await loadPic(p.id)}
+const loadAllPics=()=>Promise.all(S.pics.map(p=>loadPic(p.id)));
+let exporting=false;
 function setPath(p,v){const k=p.split('.');let o=S;for(let i=0;i<k.length-1;i++)o=k[i][0]==='#'?o.find(x=>x.id===k[i].slice(1)):o[k[i]];if(o)o[k[k.length-1]]=v}
 
 /* ---------- find anything ---------- */
