@@ -3,7 +3,7 @@
    campaign live in the DM's own data (faces/<id>), and reach a player's screen only when that person is seen.
    A face is named by a key: g:<name> is in the gallery, d:<id> is the DM's own, t:<code> is one that players were sent. */
 // where the mouth and the eyes are, as parts of the picture: m [x, y, half its width], e [x, y, size]; w: water moves it instead
-const GAL={};
+const GAL={human_f_y:{m:[[0.503,0.465,0.049]],e:[[0.431,0.327,0.03],[0.566,0.323,0.031]]},human_m_y:{m:[[0.5,0.468,0.048]],e:[[0.433,0.33,0.028],[0.558,0.322,0.029]]},human_f_m:{m:[[0.502,0.468,0.046]],e:[[0.437,0.34,0.026],[0.559,0.337,0.026]]},human_m_m:{m:[[0.503,0.442,0.048]],e:[[0.437,0.301,0.026],[0.552,0.294,0.026]]},human_f_o:{m:[[0.503,0.467,0.049]],e:[[0.439,0.32,0.028],[0.561,0.315,0.028]]},human_m_o:{m:[[0.503,0.421,0.042]],e:[[0.444,0.292,0.024],[0.552,0.288,0.025]]},elf_f_y:{m:[[0.505,0.467,0.045]],e:[[0.437,0.333,0.029],[0.568,0.332,0.03]]},elf_m_y:{m:[[0.506,0.529,0.061]],e:[[0.426,0.348,0.035],[0.578,0.342,0.036]]},elf_f_m:{m:[[0.49,0.468,0.049]],e:[[0.414,0.333,0.029],[0.547,0.324,0.031]]},elf_m_o:{m:[[0.509,0.606,0.059]],e:[[0.432,0.436,0.034],[0.58,0.433,0.034]]},dwarf_f_m:{m:[[0.509,0.536,0.069]],e:[[0.418,0.353,0.039],[0.587,0.347,0.039]]},dwarf_m_m:{m:[[0.515,0.516,0.053]],e:[[0.44,0.353,0.03],[0.575,0.351,0.03]]},dwarf_m_o:{m:[[0.501,0.447,0.046]],e:[[0.439,0.303,0.028],[0.561,0.3,0.029]]}};
 const FACES={}, FaceCss={sheet:null,done:{},
   // each picture is one style rule, so it is in the page once however often it is shown
   add(key){const c=clsOf(key);if(!c||this.done[c])return c;const g=key.slice(2),u=key[0]==='g'?GAL[g]&&'faces/'+g+'.webp':FACES[g]?.u;if(!u){if(key[0]!=='g')Faces.want(key);return c}
@@ -23,7 +23,7 @@ function traits(n){const t=[n.name,n.role,n.look,n.want,n.secret,n.cls].filter(B
 function matchFace(n){const kind=(String(n.role||'')+' '+String(n.look||'')+' '+String(n.cls||'')).toLowerCase(),fam=(FAMILY.find(f=>f[0].test(kind))||['','human'])[1],t=traits(n),want=(t.fem?'f':'m'),age=t.old?'o':t.young?'y':'m',all=Object.keys(GAL),near=(k,a)=>{const p=k.split('_');return p[0]===fam&&(!p[1]||(p[1]===want&&(!a||p[2]===a)))};
   let l=all.filter(k=>near(k,age));if(!l.length)l=all.filter(k=>near(k));if(!l.length)l=all.filter(k=>k.split('_')[0]===fam);if(!l.length)l=all;return l.length?'g:'+l[hashOf(n.name)%l.length]:''}
 // a hero's own words may say nothing about looks, so without a hint any adventurer will do
-const HEROIC=()=>Object.keys(GAL).filter(k=>!['ghost','undead','shadow','fey','beast','goblin','construct'].includes(k));
+const HEROIC=()=>Object.keys(GAL).filter(k=>/^(human|elf|dwarf)_/.test(k));// for a hero nobody has described yet
 const okPic=k=>/^g:[\w-]+$/.test(k||'')&&!!GAL[k.slice(2)];
 const mine=id=>(S.cid==='own'?'':S.cid+'-')+id;// a painting belongs to one person in one campaign
 const GUESS=new WeakMap;// kept beside the person, never inside, so it is not saved with the campaign
