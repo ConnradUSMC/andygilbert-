@@ -22,6 +22,7 @@ An Audible-style iPhone web app that reads your books aloud with voices that run
 A control room for running a fifth-edition campaign.
 
 - **Sessions** switch from the top of every screen. The arrows (or the `[` and `]` keys) let you look at any session while your players stay where they are, and every section follows. Play one and the table moves to it. The session you leave keeps its scene, place, hour, mood and fight until you come back.
+- **Every part has a short name.** S1P2 is session 1, part 2. The name sits beside the scene title, on the row of parts across Tonight, and on the journal, objects, letters, people, seeds, cues, story board and script. Select one to read that part or play from it, or type it into search. A scene you make up at the table takes the name of the one before it with a letter, like S1P2b, so nothing else is renumbered. Players never see these names.
 - **Tonight** walks through the session: the words to read, what only you know, who is here, what they could find, and what can happen next.
 - **Journal** logs any event with its time, place, people and objects, and can share entries with the players.
 - **Objects** are drawn, given to a hero or the party, used, passed on, and hold a truth you reveal when you like. Letters and handouts work the same way.
