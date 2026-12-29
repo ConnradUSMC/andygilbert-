@@ -2,14 +2,9 @@
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches, later=(s,f)=>setTimeout(f,s*1000);
 
 /* ---------- faces the players may see ----------
-   Drawn only from what someone would look like. What a character secretly is never leaves the DM's page. */
-const FOLK=/\b(halfling|gnome|dwarf|half-elf|sea elf|elf|drow|half-orc|orc|goblin|hobgoblin|tiefling|firbolg|tabaxi|catfolk|kenku|aarakocra|raven|crow|tortle|turtle|lizardfolk|dragonborn|kobold|triton|water genasi|locathah|sahuagin|merrow|shadar-kai|dog|hound|wolf|captain)\b/g,
-  SIGHT=/\b(one-eyed|hat|brim|coat|brass|buttons|gray|grey|torn ear|black|silver|white beard|white hair|gray hair|grey hair|graying|white|mossy beard|beard|no beard|clean-shaven|hacked|cropped|short hair|shawls?|hood|cloak|robe|spectacles|glasses|smile|smiling|cheerful|laugh|tearful|sad|scared|tired|hundred|ninety|looks fifty|small|young|old|elder|boy|girl|child|tusks)\b/g;
-const hashOf=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return h};
-function pubFace(n){const role=String(n.role||'').toLowerCase(),look=String(n.look||'').toLowerCase();if(/never seen/.test(look))return null;
-  const w=[...(role.match(FOLK)||[]),...(look.match(FOLK)||[]),...(look.match(SIGHT)||[]),...(role.match(/\b(one-eyed|pilgrim)\b/g)||[])];if(/no face|faceless|the shadow just|could not say one thing|cannot remember (his|her|their|its) face/.test(look))w.push('no face');
-  const t=traits(n);return{h:hashOf(n.name),w:[...new Set(w)].join(' '),k:(t.fem?1:0)+(t.old?2:0)+(t.young?4:0)}}
-const faceOf=f=>f&&Number.isFinite(f.h)?face({name:'',h:f.h>>>0,role:String(f.w||'').toLowerCase().replace(/[^a-z -]/g,'').slice(0,220),cls:'k'+(f.k&7),tr:{fem:!!(f.k&1),old:!!(f.k&2),young:!!(f.k&4)}}):'';
+   A painting shows only what someone would see. Whose it is, and what they hide, never leaves the DM's page. */
+const pubFace=n=>{if(/never seen/i.test(n.look||''))return null;const k=Faces.pub(picOf(n));return k?{k}:null};
+const faceOf=f=>f&&clsOf(f.k)?f.k:'';
 
 /* ---------- speaking: how loud each moment is moves the mouth, and says which word has been reached ---------- */
 const RATE=15;
@@ -37,7 +32,7 @@ class Show{
     const lines=(Array.isArray(s.lines)?s.lines:[]).slice(0,8).map(l=>cut(l,240)),night=o=>{if(gl){v.card=new Card(o);v.water();if(v.sea){v.sea.run=null;v.sea.L=.37;v.sea.M=1}}};
     if(s.k==='curtain'){const title=cut(s.title,80),sub=cut(s.sub,90);night({title,sub,hold:CURT.hold});if(!gl)el.innerHTML=`<h1>${esc(title)}</h1><h2>${esc(sub)}</h2>${lines.map(l=>`<q>${esc(l)}</q>`).join('')}`;else{at(.5,()=>v.lamp(1));let t=CURT.up+CURT.hold+CURT.down;for(const l of lines){const r=readMs(l);at(t,()=>el.innerHTML=`<p style="--d:${r.toFixed(1)}s">${esc(l)}</p>`);t+=r}at(t,()=>{el.innerHTML='';this.sink()})}if(!gl)at(curtainSecs(s),()=>this.end())}
     else{night({title:'',hold:1e9});const rows=(Array.isArray(s.rows)?s.rows:[]).slice(0,30);el.innerHTML=`<div class="roll">${rows.map((r,i)=>`<section class="${i?'':'first'}"><h2>${esc(cut(r[0],120))}</h2>${(Array.isArray(r[1])?r[1]:[]).slice(0,24).map(l=>`<p>${esc(cut(l,200))}</p>`).join('')}</section>`).join('')}</div>`;
-      if(gl){const roll=$('.roll',el);requestAnimationFrame(()=>{const H=el.clientHeight,h=roll.offsetHeight,ms=(H*.66+h)/H*11500;roll.animate([{transform:`translateY(${H*.66}px)`},{transform:`translateY(${-h}px)`}],{duration:ms,fill:'forwards'});at(ms/1000-.6,()=>{el.innerHTML='';v.card=new Card({title:cut(s.fin||'To be continued',60),hold:1e9});v.lamp(1)})})}}}
+      if(gl){const roll=$('.roll',el);requestAnimationFrame(()=>{const H=el.clientHeight||innerHeight,h=roll.offsetHeight,ms=(H*.66+h)/H*11500;roll.animate([{transform:`translateY(${H*.66}px)`},{transform:`translateY(${-h}px)`}],{duration:ms,fill:'forwards'});at(ms/1000-.6,()=>{el.innerHTML='';v.card=new Card({title:cut(s.fin||'To be continued',60),hold:1e9});v.lamp(1)})})}}}
   // the sea closes over the title, and when it falls again the story is there
   sink(){const v=this.v;if(!v.sea)return this.end();v.sea.mGoal=0;v.sea.go([[1.15,CURT.sink,()=>{v.uncard();this.done();v.sea.go([[1.15,.9],[v.goal(),3.4]])}]])}
   done(){this.t.forEach(clearTimeout);this.el.remove();this.b?.remove();this.host.classList.remove('showing');if(this.host._show===this)this.host._show=null}
@@ -51,7 +46,7 @@ const Room={seen:{},
   sync(d,el){if(!d)return;if(this.fresh('show',d.show?.id))d.show.k==='skip'?el._show?.end():new Show(pview,el,d.show);if(this.fresh('mag',d.mag?.id))this.mag(d.mag,el);
     if(this.fresh('say',d.say&&d.say.id+(d.say.off?'x':'')))d.say.off?this.quiet(el):this.speak(d.say,el);this.lanterns(d.lan,el)},
   // someone surfaces from the fog and speaks; a voice with no face is only words and water
-  speak(s,el){this.quiet(el,1);const ms=clamp(num(s.ms,3000),500,240000);if(!s.sc){const b=document.createElement('div'),pic=faceOf(s.f);b.className='spk'+(pic?'':' none');b.innerHTML=`${pic?`<div class="mug"><i></i>${pic}</div>`:''}<div class="said">${s.name?`<h2>${esc(cut(s.name,60))}</h2>`:''}<p>${esc(cut(s.text,900))}</p></div>`;el.append(b);el.classList.add('spoken');if(!pic)pview?.surge?.(.14)}
+  speak(s,el){this.quiet(el,1);const ms=clamp(num(s.ms,3000),500,240000);if(!s.sc){const b=document.createElement('div'),pic=faceOf(s.f);b.className='spk'+(pic?'':' none')+(s.text?'':' only');b.innerHTML=`${pic?`<div class="mug"><i></i>${portrait(pic,'tv',1)}</div>`:''}<div class="said">${s.name?`<h2>${esc(cut(s.name,60))}</h2>`:''}<p>${esc(cut(s.text,900))}</p></div>`;el.append(b);Alive.scan();el.classList.add('spoken');if(!pic||!s.text)pview?.surge?.(.14)}
     Lips.run('tv',{ms,env:cut(s.env,3600),roots:()=>[...el.querySelectorAll('.spk')],words:()=>s.sc?el.querySelector(COMP?'.mnow p':'.cap p'):el.querySelector('.spk:not(.bye) .said p')});clearTimeout(this.st);if(!s.sc)this.st=setTimeout(()=>this.quiet(el),ms+1600)},
   quiet(el,now){Lips.stop('tv');clearTimeout(this.st);const b=el.querySelector('.spk:not(.bye)');if(!b)return;if(now){b.remove();return}b.classList.add('bye');el.classList.remove('spoken');setTimeout(()=>b.remove(),1100)},
   mag(m,el){const k=m.k;if(k==='lamp'){pview?.lamp?.(1);if(COMP||calm)this.glow(el)}else if(k==='flood')pview?.flood?.();
