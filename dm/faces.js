@@ -27,8 +27,8 @@ const HEROIC=()=>Object.keys(GAL).filter(k=>/^(human|elf|dwarf)_/.test(k));// fo
 const okPic=k=>/^g:[\w-]+$/.test(k||'')&&!!GAL[k.slice(2)];
 const mine=id=>(S.cid==='own'?'':S.cid+'-')+id;// a painting belongs to one person in one campaign
 const GUESS=new WeakMap;// kept beside the person, never inside, so it is not saved with the campaign
-function picOf(n){if(!n)return '';if(okPic(n.pic))return n.pic;if(n.id&&FACES[mine(n.id)])return 'd:'+mine(n.id);const s=[n.name,n.role,n.look,n.cls].join('|');let g=GUESS.get(n);if(g?.s!==s)GUESS.set(n,g={s,k:matchFace(n)});return g.k}
-function heroKey(p){if(okPic(p.pic))return p.pic;if(FACES[mine(p.id)])return 'd:'+mine(p.id);const k=String(p.cls||'')+' '+String(p.note||'').slice(0,300);if(FAMILY.slice(0,14).some(f=>f[0].test(k.toLowerCase())))return matchFace({name:p.name+p.id,cls:k});const l=HEROIC();return l.length?'g:'+l[hashOf(p.name+p.id)%l.length]:''}
+function picOf(n){if(!n)return '';if(okPic(n.pic))return n.pic;if(n.id&&FACES[mine(n.id)])return 'd:'+mine(n.id);if(n.id&&Faces.busy)return '';const s=[n.name,n.role,n.look,n.cls].join('|');let g=GUESS.get(n);if(g?.s!==s)GUESS.set(n,g={s,k:matchFace(n)});return g.k}
+function heroKey(p){if(okPic(p.pic))return p.pic;if(FACES[mine(p.id)])return 'd:'+mine(p.id);if(Faces.busy)return '';const k=String(p.cls||'')+' '+String(p.note||'').slice(0,300);if(FAMILY.slice(0,14).some(f=>f[0].test(k.toLowerCase())))return matchFace({name:p.name+p.id,cls:k});const l=HEROIC();return l.length?'g:'+l[hashOf(p.name+p.id)%l.length]:''}
 const beastKey=name=>{const k=mine('b-'+String(name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''));if(FACES[k])return 'd:'+k;
   // someone they have met keeps their own face in a fight
   const w=String(name||'').toLowerCase().split(/[^\p{L}']+/u).filter(x=>x&&x!=='the'),n=w.length>1&&S.npcs.find(n=>{const h=String(n.name).toLowerCase().split(/[^\p{L}']+/u);return w.every(x=>h.includes(x))});return n?picOf(n):''};
@@ -41,10 +41,13 @@ const cleanLm=l=>{const p=a=>Array.isArray(a)?a.slice(0,6).filter(Array.isArray)
 const Shelf={db:null,open(){return this.db??=new Promise((ok,no)=>{const r=indexedDB.open('dmhud',1);r.onupgradeneeded=()=>r.result.createObjectStore('faces');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})},
   async put(id,d){const b=await this.open();return new Promise((ok,no)=>{const t=b.transaction('faces','readwrite');t.objectStore('faces').put(d,id);t.oncomplete=ok;t.onerror=()=>no(t.error)})},
   async all(){const b=await this.open();return new Promise((ok,no)=>{const o={},r=b.transaction('faces').objectStore('faces').openCursor();r.onsuccess=()=>{const c=r.result;if(c){o[c.key]=c.value;c.continue()}else ok(o)};r.onerror=()=>no(r.error)})}};
-const Faces={asked:{},sent:{},
+const Faces={asked:{},sent:{},busy:false,
   put(id,d){if(!okImg(d?.v))return;const was=FACES[id];if(was?.v===d.v&&JSON.stringify(was.lm)===JSON.stringify(cleanLm(d.lm)))return;FACES[id]={v:d.v,lm:cleanLm(d.lm),u:toBlob(d.v),t:'t:'+hashOf(d.v.slice(-4000)+d.v.length).toString(36)};for(const p of 'dt')if(FaceCss.done[p+'-'+id]){const s=FaceCss.sheet.sheet;for(let i=s.cssRules.length;i--;)if(s.cssRules[i].selectorText==='.f-'+p+'-'+id)s.deleteRule(i);delete FaceCss.done[p+'-'+id];FaceCss.add(p+':'+id)}Alive.fresh()},
-  async load(){try{if(DB)(await DB.collection('faces').get()).docs.forEach(d=>this.put(d.id,d.data()));else{const o=await Shelf.all();for(const k in o)this.put(k,o[k])}render()}catch{}},
-  async keep(id,d){this.put(id,d);if(DB&&dbReady)try{await DB.doc('faces/'+id).set(d)}catch{toast('The picture was not saved online','It is still here until you close this page.')}else try{await Shelf.put(id,d)}catch{toast('The picture is not saved','It is here until you close this page.')}},
+  // while the online copy is on its way: whatever this browser remembers, and nobody wears a stranger's face
+  async warm(){this.busy=true;setTimeout(()=>this.calm(),7000);try{const o=await Shelf.all();for(const k in o)this.put(k,o[k]);render()}catch{}},
+  calm(){if(this.busy){this.busy=false;render();if(rev)publish()}},
+  async load(){try{if(DB)(await DB.collection('faces').get()).docs.forEach(d=>{const x=d.data(),was=FACES[d.id];this.put(d.id,x);if(FACES[d.id]&&FACES[d.id]!==was)Shelf.put(d.id,{v:x.v,lm:x.lm||{}}).catch(()=>{})});else{const o=await Shelf.all();for(const k in o)this.put(k,o[k])}render()}catch{}this.calm()},
+  async keep(id,d){this.put(id,d);if(DB&&dbReady){try{await DB.doc('faces/'+id).set(d)}catch{toast('The picture was not saved online','It is still here until you close this page.')}Shelf.put(id,d).catch(()=>{})}else try{await Shelf.put(id,d)}catch{toast('The picture is not saved','It is here until you close this page.')}},
   all:()=>Object.fromEntries(Object.entries(FACES).filter(([k,f])=>f.t!=='t:'+k&&(S.cid==='own'?/^(\w+|b-[\w-]+)$/.test(k):k.startsWith(S.cid+'-'))).map(([k,f])=>[k,{v:f.v,lm:f.lm}])),
   // the players' name for a face says nothing about whose it is
   pub(key){if(key[0]!=='d')return key;const f=FACES[key.slice(2)];if(!f)return '';const c=f.t.slice(2);FACES[c]??=f;if(!this.sent[c]){this.sent[c]=1;const d={v:f.v,lm:f.lm};if(DB)DB.doc('table/f-'+c).set(d).catch(()=>{delete this.sent[c]});if(!DB){const l=[c,...store.get('sentfaces',[]).filter(x=>x!==c)];store.set('net/table/f-'+c,d);l.splice(8).forEach(x=>{try{localStorage.removeItem('dmhud.net/table/f-'+x)}catch{}});store.set('sentfaces',l)}}return f.t},

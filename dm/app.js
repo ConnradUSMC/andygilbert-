@@ -241,7 +241,7 @@ async function connect(){const C=self.claude;if(!C?.use)return;
     if(got._rev>rev){const keep=got._rev;delete got._rev;S=tidy(JSON.parse(JSON.stringify(got)));rev=keep;for(const k in S)sent[k]=JSON.stringify(S[k]);store.set('state',S);store.set('rev',rev);render()}
     if(!q.metadata.fromCache)dbReady=true;else setTimeout(connectAgain,4000)}
   catch{toast('Saved in this browser only','Online saving did not answer.')}
-  openedNow();loadBook();loadVoice();Faces.load();if(dbReady)loadMore();if(dbReady&&rev)flush();Net.out={};if(rev)publish();
+  openedNow();loadBook();loadVoice();Faces.load();if(dbReady)loadMore();if(dbReady&&rev)flush();Net.out={};if(rev&&!Faces.busy)publish();
   try{db.collection('seats').onSnapshot(q=>q.docs.forEach(d=>seat(d.data(),d.id)),()=>{})}catch{}}
 // the script and maps live in their own owner-only collections; maps are fetched when first opened
 async function loadBook(){if(!S.book.length)return;try{const q=await DB.collection('book').get(),got={};q.docs.forEach(d=>got[d.id]=d.data().v);if(Object.keys(got).length){BOOK={...BOOK,...got};store.set('book',BOOK);render()}}catch{}}

@@ -266,4 +266,4 @@ addEventListener('resize',()=>{if($('#gm')&&!PLAYER)drawMap()});
 /* ---------- begin ---------- */
 if(PLAYER)netLocal();else Net.on('seats/',seat);
 if(PLAYER)startPlayer();else{$('#stage').insertAdjacentHTML('beforeend',swell+swell);view=new SceneView($('#scene'));view.size();view.onflash=()=>Snd.on&&setTimeout(()=>Snd.sting('thunder'),300);if(!SUB[U.tab])U.tab='run';render();if(!self.claude?.use)publish();intro(self.claude?.use?opened:null)}
-if(!PLAYER&&!self.claude?.use)Faces.load();connect();
+if(!PLAYER)self.claude?.use?Faces.warm():Faces.load();connect();

@@ -2,7 +2,7 @@
 let TV=null; const fxSeen={fx:null,roll:null};
 const readable=(t,look,cls='')=>`<div class="paper full ${/^\w+$/.test(look||'')?look:'letter'} ${cls}">${esc(t)}</div>`;
 const pill=(i)=>`${itemArt(i)}`;
-function startPlayer(guest){PLAYER=true;$('#hud').hidden=true;$('#dock')&&(document.body.classList.add('playing'));const me=location.hash!=='#player'&&(guest||location.hash==='#me')&&!store.get('me.tv',false);if(me)ME.start();else{COMP=false;drawPlayer(TV)}}
+function startPlayer(guest){PLAYER=true;Faces.busy=false;$('#hud').hidden=true;$('#dock')&&(document.body.classList.add('playing'));const me=location.hash!=='#player'&&(guest||location.hash==='#me')&&!store.get('me.tv',false);if(me)ME.start();else{COMP=false;drawPlayer(TV)}}
 let COMP=false;
 function netLocal(){Net.on('table/now',d=>{TV=d;COMP?ME.draw():drawPlayer(d)});Net.on('table/world',d=>{ME.w=d;COMP?ME.draw():TV?.view==='world'&&drawPlayer(TV)})}
 function netPlayer(){DB.doc('table/now').onSnapshot(s=>{if(s.exists){TV=s.data();COMP?ME.draw():drawPlayer(TV)}},()=>{});DB.doc('table/world').onSnapshot(s=>{if(s.exists){ME.w=s.data();COMP?ME.draw():TV&&drawPlayer(TV)}},()=>{});ME.online()}
