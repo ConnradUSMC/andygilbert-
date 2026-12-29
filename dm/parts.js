@@ -19,7 +19,7 @@ const Part={k:null,m:new Map(),n:{},
   item:i=>S.beats.filter(b=>b.items?.includes(i.id)),hand:h=>S.beats.filter(b=>b.hands?.includes(h.id)),
   seed(s){const n=num(s.s);Weave.all();const M=Weave.memo,key='sd'+[s.id,n,s.title,s.text,s.how,S.beats.length].join('|');if(M[key])return M[key];const one=Part.find(s.text,n);if(one)return M[key]=[one];
     const m=/\b(?:scene (\d+)|(opening))\b/i.exec(s.how||''),c=m&&chapters('s'+n).find(c=>m[1]?new RegExp('\\bscene '+m[1]+'\\b','i').test(c.h):/^opening/i.test(c.h));if(c)return M[key]=Part.chap('s'+n,c);
-    const said=[...(s.text+' '+(s.how||'')).matchAll(/["\u201c]([^"\u201d]{14,})["\u201d]/g)].flatMap(q=>q[1].split(/(?<=[.?!])\s+/)).filter(x=>x.length>13).sort((x,y)=>y.length-x.length);for(const q of said){const b=Part.find(q,n);if(b)return M[key]=[b]}
+    const said=[...(s.text+' '+(s.how||'')).matchAll(/["\u201c]([^"\u201d]{14,})["\u201d]/g)].flatMap(q=>q[1].replace(/([.?!])\s+/g,'$1\n').split('\n')).filter(x=>x.length>13).sort((x,y)=>y.length-x.length);for(const q of said){const b=Part.find(q,n);if(b)return M[key]=[b]}
     const b=Part.near([s.title,s.title,s.text,s.how].join(' '),n);return M[key]=b?[b]:[]},
   // the part that shares the most telling words, when one clearly does
   near(t,n){Weave.all();const M=Weave.memo,W=x=>new Set(this.flat(x).split(' ').filter(w=>w.length>3)),D=M['nr'+n]=M['nr'+n]||sesBeats(n).map(b=>[b,W([b.title,b.text,b.note,...Weave.secs.filter(s=>s.d==='s'+n&&this.sec(s.d,s.i)===b).map(s=>s.h+' '+s.b.map(l=>Array.isArray(l[1])?l[1].join(' '):l[1]).join(' '))].join(' '))]);

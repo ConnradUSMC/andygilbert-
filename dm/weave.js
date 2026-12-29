@@ -48,6 +48,8 @@ function personDlg(id){const n=byId('npcs',id),d=$('#dlg');if(!n)return;const h=
 <div class="fs">${S.places.length?`<label class="f">Where they are<select id="at-${n.id}" data-c="npcs.#${n.id}.at">${opts(S.places.map(p=>[p.id,p.name]),n.at,'Nowhere in particular')}</select></label>`:''}<label class="f">Toward the party<select id="m-${n.id}" data-mood="${n.id}">${opts([[-4,'Hostile'],[-2,'Wary'],[0,'Neutral'],[2,'Friendly'],[4,'Devoted']],[-4,-2,0,2,4].find(v=>mod(v)===mod(num(n.mood))))}</select></label></div>
 <label class="row"><input type="checkbox" id="nk-${n.id}" data-c="npcs.#${n.id}.named" ${n.named?'checked':''}>The party knows their name</label>
 ${vAbout(n,'npcs')}${h.length?`<h3>What has happened with them</h3><div class="log">${h.map(l=>entry(l)).join('')}</div>`:''}<div class="row">${btn('logabout:'+id,'Log something')}${btn('edit:npcs:'+id,'Edit')}${faceTools('npcs',id)}</div>`;
+  // their own page never links back to itself
+  d.querySelectorAll(`[data-a="npc:${CSS.escape(id)}"]`).forEach(e=>e.replaceWith(e.textContent));
   Alive.scan();if(!d.open)d.showModal();d.scrollTop=0;$('.hot',d)?.focus({preventScroll:true})}
 // a note such as "Family back home:" with nothing after it is a question still open, so the open ones are gathered in one line
 const noteLines=t=>{const L=String(t).split('\n').map(x=>x.trim()).filter(Boolean),open=L.filter(x=>/:$/.test(x)),done=L.filter(x=>!/:$/.test(x));return done.map(x=>{const m=/^([^:]{2,40}): (.+)$/.exec(x);return `<p>${m?`<b>${esc(m[1])}</b> ${esc(m[2])}`:esc(x)}</p>`}).join('')+(open.length?`<p class="dim">Still to find out: ${esc(open.map(x=>x.slice(0,-1)).map((x,i)=>i?x[0].toLowerCase()+x.slice(1):x).join(', '))}.</p>`:'')};

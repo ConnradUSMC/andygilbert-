@@ -76,9 +76,11 @@ const pubItem=i=>({id:i.id,name:i.name,art:i.art,tint:i.tint,img:i.img||'',qty:i
 const heroName=id=>id==='party'?'The party':S.party.find(p=>p.id===id)?.name||'';
 // how high the water stands on every screen, from the first tracker that has a top
 const seaLevel=()=>{const t=S.table.sea!==false&&S.trackers.find(t=>t.of>2);if(!t||t.n<=0)return 0;const k=clamp(t.n/t.of,0,1);return +((.045+.3*Math.pow(k,1.4))*(S.scene.place==='coast'||S.scene.place==='swamp'?1:.75)).toFixed(3)};
+// a story moment borrows the page: its words stand in for the part's own until the DM goes back
+const cueNow=()=>{const t=S.scene.text;return t&&S.beats.find(b=>b.st==='live')?.text!==t?S.cues.find(c=>c.text===t)||null:null};
 const openCall=()=>S.calls.find(c=>c.on);
 function table(){const t=S.table,f=S.fight,m=S.map,cur=f.units[f.turn],c=openCall(),it=t.view==='item'&&S.items.find(i=>i.id===t.item);
-  return{view:it||t.view!=='item'?t.view:'scene',scene:{place:S.scene.place,weather:S.scene.weather,mood:S.scene.mood,title:S.scene.title,text:S.scene.text,hour:S.time%DAY/60,tension:S.tension,dark:!!S.dark,sea:seaLevel()},
+  return{view:it||t.view!=='item'?t.view:'scene',scene:{place:S.scene.place,weather:S.scene.weather,mood:S.scene.mood,title:cueNow()?'':S.scene.title,text:S.scene.text,hour:S.time%DAY/60,tension:S.tension,dark:!!S.dark,sea:seaLevel()},
     init:f.on&&t.names?f.units.filter(u=>!u.hide&&!(u.side==='foe'&&u.hp<=0)).map(u=>({n:shown(u),cur:u===cur})):[],
     // hidden parts of the map are never sent
     map:t.view==='map'&&m?{cells:[...m.cells].map((c,i)=>m.fog[i]==='1'?c:'#').join(''),fog:m.fog,tokens:m.tokens.filter(k=>!k.hide&&m.fog[k.y*MW+k.x]==='1').map(k=>({x:k.x,y:k.y,tag:k.tag,side:k.side,big:k.big||1}))}:null,
@@ -98,7 +100,7 @@ function publish(){if(PLAYER)return;clearTimeout(pubT);pubT=setTimeout(()=>{Net.
 /* ---------- what players send back ---------- */
 const cut=(v,n=400)=>String(v??'').slice(0,n);
 function seat(d,id){if(PLAYER||!d||typeof d!=='object'||!id)return;const want=cut(d.hero,40),have=S.seats[id];U.names={...U.names,[id]:cut(d.name,40)};
-  if(!want)return;if(have?.hero!==want){if(have?.no===want)return;const h=S.party.find(p=>p.id===want);if(!h)return;if(!DB||id===U.uid){S.seats[id]={hero:want};save();render()}else{if(U.knock[id]?.hero!==want){U.knock[id]={hero:want};toast((U.names[id]||'Someone')+' wants to play '+h.name,'Let them in from Tonight or Players.');Snd.sting('door');render()}return}}
+  if(!want)return;if(have?.hero!==want){if(have?.no===want)return;const h=S.party.find(p=>p.id===want);if(!h)return;if(!DB||id===U.uid){S.seats[id]={hero:want};save();render()}else{if(U.knock[id]?.hero!==want){U.knock[id]={hero:want};const w=Object.keys(U.knock).length;toast(w>1?w+' players are waiting':(U.names[id]||'Someone')+' wants to play '+h.name,'Let them in from Tonight or Players.','knock');Snd.sting('door');render()}return}}
   U.pnotes[want]=cut(d.notes,6000);const h=S.party.find(p=>p.id===want);if(!h)return;const seen=num(S.seen[id]),fresh=(Array.isArray(d.out)?d.out:[]).filter(m=>m&&num(m.n)>seen).sort((a,b)=>num(a.n)-num(b.n)).slice(-20);if(!fresh.length)return;
   for(const m of fresh){S.seen[id]=num(m.n);if(m.k==='roll'){const tot=clamp(Math.round(num(m.r)),-999,9999),lab=cut(m.l,80)||'a roll',c=S.calls.find(c=>c.id===m.call&&c.on&&c.who.includes(h.id));if(c)c.res[h.id]=tot;log(`${h.name}, ${lab}: ${tot}  (${cut(m.x,120)})`,'roll');U.last=h.name+': '+tot;if(!m.hush){const c=m.c===20||m.c===1?m.c:0;lastRoll={n:tot,l:h.name+', '+lab,id:Date.now(),...(c?{c}:{})};omen(c)}
       toast(h.name+' rolled '+tot,lab+(c&&num(c.dc)?tot>=num(c.dc)?'. That beats '+num(c.dc)+'.':'. They needed '+num(c.dc)+'.':''));Snd.sting('dice')}
@@ -117,7 +119,7 @@ function tagsIn(x){const o=[];for(const k of ['party','npcs','items','places'])f
 function log(x,k='note',o={}){x=String(x);const at=beatLive(),e={id:uid(),t:S.time,s:num(S.session),...(at&&num(at.s)===num(S.session)?{b:at.id}:{}),k,x,w:[...new Set([...(o.w||[]),...(k==='roll'?[]:tagsIn(x))])]};if(o.b){e.b=o.b;e.s=num(o.s,e.s)}if(o.pub)e.pub=true;if(o.pin)e.pin=true;S.log.unshift(e);trimLog();return e}
 // the journal is one saved document, so when it grows very long the oldest dice rolls go first, then old fights
 function trimLog(){let r=0;S.log=S.log.filter(l=>l.k!=='roll'||l.pin||++r<=80);if(S.log.length%20===0&&JSON.stringify(S.log).length>210000)for(const k of ['roll','fight','world'])while(JSON.stringify(S.log).length>200000){const i=S.log.findLastIndex(l=>l.k===k&&!l.pin);if(i<0)break;S.log.splice(Math.max(0,i-20),21)}}
-function toast(b,x=''){const d=document.createElement('div');d.className='toast';d.onclick=()=>d.remove();const h=document.createElement('b');h.textContent=b;d.append(h,x);$('#toasts').append(d);setTimeout(()=>d.remove(),PLAYER?3200:6500);while($('#toasts').children.length>4)$('#toasts').firstChild.remove()}
+function toast(b,x='',k=''){if(k)document.querySelectorAll(`.toast[data-k="${k}"]`).forEach(t=>t.remove());const d=document.createElement('div');d.className='toast';if(k)d.dataset.k=k;d.onclick=()=>d.remove();const h=document.createElement('b');h.textContent=b;d.append(h,x);$('#toasts').append(d);setTimeout(()=>d.remove(),PLAYER?3200:6500);while($('#toasts').children.length>4)$('#toasts').firstChild.remove()}
 
 /* ---------- dice ---------- */
 function rollExpr(ex,adv=0,crit=false){ex=String(ex).toLowerCase().replace(/\s/g,'');const re=/([+-]?)(?:(\d*)d(\d+|%)(?:k([hl])(\d+))?|(\d+))/y;let tot=0,dice=[],i=0,m,parts=[];
@@ -182,9 +184,11 @@ function advance(min){const a=S.time,b=a+min;S.time=b;for(const c of S.clocks)if
   for(const e of S.events)if(!e.done&&e.at<=b){e.done=true;log(e.text,'story');toast('It is time',e.text)}
   for(let d=dayOf(a);d<dayOf(b)&&d<dayOf(a)+14;d++)S.factions.forEach(factionTurn)}
 function factionTurn(f){const r=die(6)+num(f.power),w=r>=9?'makes a major move':r>=6?'gains ground':r>=4?'is held up':'suffers a setback';if(r>=9)f.power=Math.min(6,num(f.power)+1);if(r<4)f.power=Math.max(0,num(f.power)-1);log(`${f.name} ${w}. Goal: ${f.goal}`,'world')}
-function goLive(b){S.beats.forEach(x=>{if(x.st==='live')x.st='done'});b.st='live';Object.assign(S.scene,{title:b.show||b.title,text:b.text,place:b.place||S.scene.place,weather:b.weather||S.scene.weather,mood:b.mood||S.scene.mood});warm(b.text);(b.to||[]).forEach(id=>warm(S.beats.find(x=>x.id===id)?.text));if(S.log.find(l=>/^(Scene: |Session \d+ begins)/.test(l.x))?.b!==b.id)log('Scene: '+b.title,'story');if(b.at&&S.places.some(p=>p.id===b.at)&&S.where!==b.at)arrive(b.at);S.table.view=S.table.view==='item'||S.table.view==='handout'?'scene':S.table.view}
+function goLive(b){S.beats.forEach(x=>{if(x.st==='live')x.st='done'});b.st='live';lampBack();Object.assign(S.scene,{title:b.show||b.title,text:b.text,place:b.place||S.scene.place,weather:b.weather||S.scene.weather,mood:b.mood||S.scene.mood});warm(b.text);(b.to||[]).forEach(id=>warm(S.beats.find(x=>x.id===id)?.text));if(S.log.find(l=>/^(Scene: |Session \d+ begins)/.test(l.x))?.b!==b.id)log('Scene: '+b.title,'story');if(b.at&&S.places.some(p=>p.id===b.at)&&S.where!==b.at)arrive(b.at);S.table.view=S.table.view==='item'||S.table.view==='handout'?'scene':S.table.view}
 function arrive(id){S.where=id;S.trail=[...S.trail.filter((x,i,a)=>i>=a.length-7),id];const p=S.places.find(p=>p.id===id);if(p)p.known=true}
-function fireCue(c){if(c.place)S.scene.place=c.place;if(c.weather)S.scene.weather=c.weather;if(c.mood)S.scene.mood=c.mood;if(c.text)S.scene.text=c.text;if(c.lamp)S.dark=c.lamp!=='lit';S.tension=clamp(S.tension+num(c.ten),0,10);if(c.sting){Snd.sting(c.sting);if(c.sting==='thunder'||c.sting==='roar')view?.thunder()}log('Cue: '+c.name,'story')}
+// a cue that lights or douses the lighthouse is a moment, not a change to the world: the next part puts it back
+const lampBack=()=>{if(S.scene.was!=null)S.dark=!!S.scene.was;delete S.scene.was};
+function fireCue(c){if(c.place)S.scene.place=c.place;if(c.weather)S.scene.weather=c.weather;if(c.mood)S.scene.mood=c.mood;if(c.text)S.scene.text=c.text;if(c.lamp){S.scene.was??=!!S.dark;S.dark=c.lamp!=='lit'}S.tension=clamp(S.tension+num(c.ten),0,10);if(c.sting){Snd.sting(c.sting);if(c.sting==='thunder'||c.sting==='roar')view?.thunder()}log('Cue: '+c.name,'story')}
 
 /* ---------- combat ---------- */
 const ent=u=>u.pid&&S.party.find(p=>p.id===u.pid)||u, bestiary=()=>[...S.beasts,...BEASTS], beast=u=>bestiary().find(b=>b.name===u.mon);
@@ -207,8 +211,8 @@ function endFight(){const f=S.fight,xp=f.units.filter(u=>u.side==='foe'&&u.hp<=0
 function attack(u,i,id){const b=beast(u),a=b?.atk[i];if(!a)return;const tu=S.fight.units.find(x=>x.id===id),t=tu&&ent(tu);
   if(a.hit==null){const r=roll(a.dmg==='0'?'d20':a.dmg,`${u.name}, ${a.n}`,{adv:0,pub:`${shown(u)}, ${a.n}`});if(r&&a.dmg!=='0')U.pend={id,n:r.tot,half:true,by:u.name+"'s "+a.n};toast(a.n,a.note);return}
   const h=rollExpr('d20'+sign(a.hit),U.adv),nat=h.dice.find(d=>!d.drop).v,crit=nat===20,hit=crit||(nat!==1&&(!t||h.tot>=t.ac));show(h,`${u.name}, ${a.n}${t?' on '+t.name:''}`,{pub:shown(u)+' attacks'});
-  if(hit&&a.dmg!=='0'){const d=rollExpr(a.dmg,0,crit);U.pend={id,n:d.tot,by:u.name+"'s "+a.n,crit};log(`${crit?'Critical hit':'Hit'} for ${d.tot}${a.note?'. '+a.note:''}`,'fight')}else{U.pend=null;log(hit?'Hit. '+a.note:'Miss','fight')}
-  setTimeout(()=>toast(crit?'Critical hit':hit?'Hit':'Miss',hit?(U.pend?U.pend.n+' damage. ':'')+a.note:t?`Needed ${t.ac}.`:''),950)}
+  if(hit&&a.dmg!=='0'){const d=rollExpr(a.dmg,0,crit);U.pend={id,n:d.tot,by:u.name+"'s "+a.n,crit};log(t||crit?`${crit?'Critical hit':'Hit'} for ${d.tot}${a.note?'. '+a.note:''}`:`${h.tot} to hit, ${d.tot} damage if it lands${a.note?'. '+a.note:''}`,'fight')}else{U.pend=null;log(hit?(t||crit?'Hit. ':h.tot+' to hit. ')+a.note:'Miss','fight')}
+  setTimeout(()=>toast(crit?'Critical hit':hit?t?'Hit':h.tot+' to hit':'Miss',hit?(U.pend?U.pend.n+(t||crit?' damage. ':' damage if it lands. '):'')+a.note:t?`Needed ${t.ac}.`:''),950)}
 function budget(){let l=0,m=0,h=0;for(const p of S.party){const b=BUDGET[p.lvl-1];l+=b[0];m+=b[1];h+=b[2]}const xp=S.fight.units.filter(u=>u.side==='foe').reduce((a,u)=>a+(beast(u)?.xp||0),0);return{l,m,h,xp,w:!xp||!h?'':xp<=l*.6?'Trivial':xp<=l?'Low':xp<=m?'Moderate':xp<=h?'High':xp<=h*1.5?'Deadly':'Likely a massacre'}}
 
 /* ---------- Claude as co-director ---------- */

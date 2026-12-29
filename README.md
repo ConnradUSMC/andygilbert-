@@ -25,12 +25,14 @@ A control room for running a fifth-edition campaign.
 - **Every part has a short name.** S1P2 is session 1, part 2. The name sits beside the scene title, on the row of parts across Tonight, and on the journal, objects, letters, people, seeds, cues, story board and script. Select one to read that part or play from it, or type it into search. A scene you make up at the table takes the name of the one before it with a letter, like S1P2b, so nothing else is renumbered. Players never see these names.
 - **Tonight** walks through the part you are playing, in the order you need it: the words to read, what only you know, the seeds to plant now, who is in it, what they could find, what can happen next, and its own pages of the script. Anything you meant to plant earlier waits under Don't forget. The setup steps leave the page once the story is moving, and the menu brings them back.
 - **On a phone or tablet**, the clock at the bottom opens time, trackers and countdowns from any screen.
+- **Cues** change light, weather, music and words together for one moment. The words show under the cue's own name, one button returns to the part you were playing, and the name never reaches the players.
+- **Voices and Magic** open beside the page on a wide screen, so the words you are reading stay in view.
 - **Journal** logs any event with its time, place, people and objects, and can share entries with the players.
 - **Objects** are drawn, given to a hero or the party, used, passed on, and hold a truth you reveal when you like. Letters and handouts work the same way.
 - **World** is a map with places, the people in them, quests, factions, and what they do while nobody is watching.
 - **People** are painted portraits that sway, blink and speak. Players choose a face for their hero, and you can add your own artwork.
 - **Your script**, if a campaign file holds one, is laid out where you need it: each scene, session, person, place, object and creature shows everything written about it.
-- Also: initiative and monsters, a fogged battle map, 3D dice, a branching story board, set pieces, screen effects, music and sound.
+- Also: initiative and monsters, a fogged battle map, 3D dice, a branching story board, cues, screen effects, music and sound.
 
 Player views: `/dm/#player` is the big screen, `/dm/#me` is one player's own page with their pack, journal, dice and notes. Here they work in other windows of the same browser. On claude.ai the same files let players join from their own phones.
 
