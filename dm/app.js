@@ -26,8 +26,8 @@ function tidy(o){ // make a loaded campaign complete and safe to draw
 let S=tidy(store.get('state',null)||SAMPLE()), rev=store.get('rev',0);
 // the script and painted maps are large and rarely change, so they are kept apart from the rest and never sent to players
 let BOOK=store.get('book',{}), PICS=store.get('pics',{});
-const U={tab:'run',adv:0,secret:false,sel:null,npc:null,tool:'move',link:null,out:null,fate:null,gen:[],amt:{},busy:false,narr:0,ask:'',target:'',act:null,doc:null,ch:0,q:'',jf:{},d:{},knock:{},pnotes:{},hello:false,...store.get('ui',{})};U.busy=false;U.link=null;
-const saveUI=()=>{const {tab,adv,secret,narr,ask,tool,doc,ch,hello,paintw,face}=U;store.set('ui',{tab,adv,secret,narr,ask,tool,doc,ch,hello,paintw,face})};
+const U={tab:'run',adv:0,secret:false,sel:null,npc:null,tool:'move',link:null,out:null,fate:null,gen:[],amt:{},busy:false,narr:0,ask:'',target:'',act:null,doc:null,ch:null,q:'',jf:{},d:{},knock:{},pnotes:{},hello:false,...store.get('ui',{})};U.busy=false;U.doc=U.ch=null;U.link=null;
+const saveUI=()=>{const {tab,adv,secret,narr,ask,tool,hello,paintw,face}=U;store.set('ui',{tab,adv,secret,narr,ask,tool,hello,paintw,face})};
 
 /* ---------- saving, undo, and the players' copy ---------- */
 let undo=[],DB=null,Ask=null,TTS=null,Down=null,dbReady=false,saveT=0,sent={},writing=false,again=false;
