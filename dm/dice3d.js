@@ -15,8 +15,11 @@ const Dice3D={ok:null,active:[],
       this.ok=true;this.fit();addEventListener('resize',()=>this.fit())}catch(e){this.ok=false}return this.ok},
   fit(){this.r.setSize(innerWidth,innerHeight,false);this.cam.aspect=innerWidth/innerHeight;this.cam.updateProjectionMatrix();this.hh=Math.tan(16*Math.PI/180)*24;this.hw=this.hh*this.cam.aspect},
   num(t,dark){const k=t+dark;if(this.tex[k])return this.tex[k];const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle=dark?'#12303a':'#fff3e2';g.font='800 '+(String(t).length>1?66:82)+'px "Alegreya Sans",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(t,64,68);if(t===6||t===9)g.fillRect(48,102,32,6);return this.tex[k]=new THREE.CanvasTexture(c)},
-  roll(list){ // [{s:20,v:17,drop}]
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches||!window.THREE||!this.init())return;const T=THREE;this.clear();list=list.slice(0,14);const n=list.length,sp=Math.min(3.3,this.hw*1.8/Math.max(1,Math.min(n,7)));
+  // true when dice are rolling across the screen. A device that cannot draw them still gets its number, at once
+  roll(list){if(matchMedia('(prefers-reduced-motion: reduce)').matches||!window.THREE||!this.init()||this.r.getContext().isContextLost())return false;try{this.toss(list);return true}catch{this.stop();return false}},
+  stop(){this.run=false;this.active=[];document.getElementById('dice3d').style.opacity=0},
+  toss(list){ // [{s:20,v:17,drop}]
+    const T=THREE;this.clear();list=list.slice(0,14);const n=list.length,sp=Math.min(3.3,this.hw*1.8/Math.max(1,Math.min(n,7)));
     list.forEach((d,i)=>{const s=this.geo[d.s]?d.s:d.s===100?10:20,G=this.geo[s],gr=new T.Group(),bone=d.s===20&&d.v===20,bad=d.s===20&&d.v===1,col=bone?0xf4d9a6:bad?0x1a1016:d.drop?0x4b3a40:d.s===100?0x2b8f86:0xc14a30;
       gr.add(new T.Mesh(G.g,new T.MeshPhongMaterial({color:col,shininess:70,specular:0x665555,flatShading:true})),new T.LineSegments(G.e,new T.LineBasicMaterial({color:bone?0x7a3a20:0xf0c8a0,transparent:true,opacity:.35})));
       let hit=0;const lab=j=>s===10?(d.s===100?j*10:j):j+1;const face=d.s===100?d.v/10%10:s===10?d.v%10:Math.min(G.faces.length,d.v)-1;hit=Math.max(0,face);const sz={4:.95,6:1.25,8:.85,10:.72,12:.85,20:.62}[s];
@@ -27,5 +30,5 @@ const Dice3D={ok:null,active:[],
     this.t0=performance.now();document.getElementById('dice3d').style.opacity=1;if(!this.run){this.run=true;requestAnimationFrame(()=>this.frame())}},
   clear(){for(const a of this.active){this.scene.remove(a.gr);a.gr.children.forEach((c,i)=>{c.material.dispose();if(i>1)c.geometry.dispose()})}this.active=[]},
   frame(){const t=(performance.now()-this.t0)/1000,T=THREE;for(const a of this.active){const k=Math.max(0,Math.min(1,(t-a.d)/1.05)),e=1-Math.pow(1-k,3);a.gr.position.lerpVectors(a.from,a.to,e);a.gr.position.z=Math.abs(Math.cos(k*Math.PI*2.5))*(1-k)*(1-k)*7;a.gr.quaternion.copy(a.q).premultiply(new T.Quaternion().setFromAxisAngle(a.ax,a.sp*Math.pow(1-k,2)))}
-    this.r.render(this.scene,this.cam);if(t<2.9)requestAnimationFrame(()=>this.frame());else{this.run=false;document.getElementById('dice3d').style.opacity=0;const at=this.t0;setTimeout(()=>{if(!this.run&&this.t0===at){this.clear();this.r.render(this.scene,this.cam)}},500)}}
+    try{this.r.render(this.scene,this.cam)}catch{return this.stop()}if(t<2.9)requestAnimationFrame(()=>this.frame());else{this.run=false;document.getElementById('dice3d').style.opacity=0;const at=this.t0;setTimeout(()=>{if(!this.run&&this.t0===at){this.clear();this.r.render(this.scene,this.cam)}},500)}}
 };

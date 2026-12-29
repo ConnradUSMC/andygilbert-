@@ -130,8 +130,8 @@ function rollExpr(ex,adv=0,crit=false){ex=String(ex).toLowerCase().replace(/\s/g
     tot+=sg*r.reduce((a,d)=>a+(d.drop?0:d.v),0);dice.push(...r);parts.push((sg<0?'-':'+')+'['+r.map(d=>d.drop?'('+d.v+')':d.v).join(' ')+']')}
   return dice.length||parts.length?{tot,dice,txt:parts.join(' ').replace(/^\+/,'')}:null}
 function show(r,label,o={}){const d20=r.dice.filter(d=>d.s===20&&!d.drop),one=d20.length===1?d20[0].v:0,cls=one===20?'crit':one===1?'fail':'';
-  Dice3D.roll(r.dice.flatMap(d=>d.s===100?[{s:100,v:Math.floor(d.v%100/10)*10},{s:10,v:d.v%10||10}]:[d]));Snd.sting('dice');const el=$('#readout');el.className='';clearTimeout(show.t);
-  const still=matchMedia('(prefers-reduced-motion: reduce)').matches;show.t=setTimeout(()=>{el.innerHTML=`<b>${r.tot}</b>${esc(label)}${cls==='crit'?', a natural 20':cls==='fail'?', a natural 1':''}<div class="dim sm">${esc(r.txt)}</div>`;el.className='on '+cls;clearTimeout(show.u);show.u=setTimeout(()=>el.className='',2300)},still?0:850);
+  const flying=Dice3D.roll(r.dice.flatMap(d=>d.s===100?[{s:100,v:Math.floor(d.v%100/10)*10},{s:10,v:d.v%10||10}]:[d]));Snd.sting('dice');const el=$('#readout');el.className='';clearTimeout(show.t);
+  show.t=setTimeout(()=>{el.innerHTML=`<b>${r.tot}</b>${esc(label)}${cls==='crit'?', a natural 20':cls==='fail'?', a natural 1':''}<div class="dim sm">${esc(r.txt)}</div>`;el.className='on '+cls;clearTimeout(show.u);show.u=setTimeout(()=>el.className='',2300)},flying?850:0);
   log(`${label}: ${r.tot}  (${r.txt})${U.secret?' [secret]':''}`,'roll');if(!U.secret&&!o.quiet){lastRoll={n:r.tot,l:o.pub||label,id:Date.now(),...(one===20||one===1?{c:one}:{})};omen(one===20||one===1?one:0)}U.last=label+': '+r.tot;save();return r}
 function roll(ex,label,o={}){const r=rollExpr(ex,o.adv??U.adv,o.crit);if(!r){toast('That roll did not parse','Try 2d6+3, 4d6kh3 or d20.');return null}return show(r,label||ex,o)}
 const gen=k=>String(pick(S.tables[k]?.length?S.tables[k]:TABLES[k]||[''])).replace(/\{(\w+)\}/g,(_,x)=>gen(x)).replace(/\ba (?=[aeiou])/g,'an ');
