@@ -25,20 +25,25 @@ function matchFace(n){const kind=(String(n.role||'')+' '+String(n.look||'')+' '+
 // a hero's own words may say nothing about looks, so without a hint any adventurer will do
 const HEROIC=()=>Object.keys(GAL).filter(k=>!['ghost','undead','shadow','fey','beast','goblin','construct'].includes(k));
 const okPic=k=>/^g:[\w-]+$/.test(k||'')&&!!GAL[k.slice(2)];
+const mine=id=>(S.cid==='own'?'':S.cid+'-')+id;// a painting belongs to one person in one campaign
 const GUESS=new WeakMap;// kept beside the person, never inside, so it is not saved with the campaign
-function picOf(n){if(!n)return '';if(okPic(n.pic))return n.pic;if(n.id&&FACES[n.id])return 'd:'+n.id;const s=[n.name,n.role,n.look,n.cls].join('|');let g=GUESS.get(n);if(g?.s!==s)GUESS.set(n,g={s,k:matchFace(n)});return g.k}
-function heroKey(p){if(okPic(p.pic))return p.pic;if(FACES[p.id])return 'd:'+p.id;const k=String(p.cls||'')+' '+String(p.note||'').slice(0,300);if(FAMILY.slice(0,14).some(f=>f[0].test(k.toLowerCase())))return matchFace({name:p.name+p.id,cls:k});const l=HEROIC();return l.length?'g:'+l[hashOf(p.name+p.id)%l.length]:''}
-const beastKey=name=>{const k='b-'+String(name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');return FACES[k]?'d:'+k:''};
+function picOf(n){if(!n)return '';if(okPic(n.pic))return n.pic;if(n.id&&FACES[mine(n.id)])return 'd:'+mine(n.id);const s=[n.name,n.role,n.look,n.cls].join('|');let g=GUESS.get(n);if(g?.s!==s)GUESS.set(n,g={s,k:matchFace(n)});return g.k}
+function heroKey(p){if(okPic(p.pic))return p.pic;if(FACES[mine(p.id)])return 'd:'+mine(p.id);const k=String(p.cls||'')+' '+String(p.note||'').slice(0,300);if(FAMILY.slice(0,14).some(f=>f[0].test(k.toLowerCase())))return matchFace({name:p.name+p.id,cls:k});const l=HEROIC();return l.length?'g:'+l[hashOf(p.name+p.id)%l.length]:''}
+const beastKey=name=>{const k=mine('b-'+String(name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''));return FACES[k]?'d:'+k:''};
 const face=n=>img4(n.key||picOf(n));
 
 /* loading them, and passing one on to the players' screens */
 const toBlob=v=>{try{const [h,b]=v.split(','),s=atob(b),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return URL.createObjectURL(new Blob([a],{type:/data:([\w/]+)/.exec(h)[1]}))}catch{return ''}};
-const cleanLm=l=>{const p=a=>Array.isArray(a)?a.slice(0,6).filter(Array.isArray).map(q=>q.slice(0,3).map(v=>clamp(num(v),0,1))):[];return{m:p(l?.m).slice(0,3),e:p(l?.e),...(Array.isArray(l?.w)?{w:l.w.slice(0,3).map(v=>clamp(num(v),0,1))}:{}),...(num(l?.n)?{n:1}:{})}};
+const cleanLm=l=>{const p=a=>Array.isArray(a)?a.slice(0,6).filter(Array.isArray).map(q=>q.slice(0,3).map(v=>clamp(num(v),0,1))):[];return{m:p(l?.m).slice(0,3),e:p(l?.e),...(Array.isArray(l?.w)?{w:l.w.slice(0,3).map(v=>clamp(num(v),0,1))}:{}),...(num(l?.n)?{n:1}:{}),...(num(l?.s)?{s:1}:{})}};
+// without the online copy, paintings are kept in this browser's own database
+const Shelf={db:null,open(){return this.db??=new Promise((ok,no)=>{const r=indexedDB.open('dmhud',1);r.onupgradeneeded=()=>r.result.createObjectStore('faces');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})},
+  async put(id,d){const b=await this.open();return new Promise((ok,no)=>{const t=b.transaction('faces','readwrite');t.objectStore('faces').put(d,id);t.oncomplete=ok;t.onerror=()=>no(t.error)})},
+  async all(){const b=await this.open();return new Promise((ok,no)=>{const o={},r=b.transaction('faces').objectStore('faces').openCursor();r.onsuccess=()=>{const c=r.result;if(c){o[c.key]=c.value;c.continue()}else ok(o)};r.onerror=()=>no(r.error)})}};
 const Faces={asked:{},sent:{},
   put(id,d){if(!okImg(d?.v))return;const was=FACES[id];if(was?.v===d.v&&JSON.stringify(was.lm)===JSON.stringify(cleanLm(d.lm)))return;FACES[id]={v:d.v,lm:cleanLm(d.lm),u:toBlob(d.v),t:'t:'+hashOf(d.v.slice(-4000)+d.v.length).toString(36)};for(const p of 'dt')if(FaceCss.done[p+'-'+id]){const s=FaceCss.sheet.sheet;for(let i=s.cssRules.length;i--;)if(s.cssRules[i].selectorText==='.f-'+p+'-'+id)s.deleteRule(i);delete FaceCss.done[p+'-'+id];FaceCss.add(p+':'+id)}Alive.fresh()},
-  async load(){if(!DB)return;try{let q=await DB.collection('faces').get();q.docs.forEach(d=>this.put(d.id,d.data()));render()}catch{}},
-  async keep(id,d){this.put(id,d);if(DB&&dbReady)try{await DB.doc('faces/'+id).set(d)}catch{toast('The picture was not saved online','It is still here until you close this page.')}else store.set('faces',this.all())},
-  all:()=>Object.fromEntries(Object.entries(FACES).filter(([k,f])=>f.t!=='t:'+k).map(([k,f])=>[k,{v:f.v,lm:f.lm}])),
+  async load(){try{if(DB)(await DB.collection('faces').get()).docs.forEach(d=>this.put(d.id,d.data()));else{const o=await Shelf.all();for(const k in o)this.put(k,o[k])}render()}catch{}},
+  async keep(id,d){this.put(id,d);if(DB&&dbReady)try{await DB.doc('faces/'+id).set(d)}catch{toast('The picture was not saved online','It is still here until you close this page.')}else try{await Shelf.put(id,d)}catch{toast('The picture is not saved','It is here until you close this page.')}},
+  all:()=>Object.fromEntries(Object.entries(FACES).filter(([k,f])=>f.t!=='t:'+k&&(S.cid==='own'?/^(\w+|b-[\w-]+)$/.test(k):k.startsWith(S.cid+'-'))).map(([k,f])=>[k,{v:f.v,lm:f.lm}])),
   // the players' name for a face says nothing about whose it is
   pub(key){if(key[0]!=='d')return key;const f=FACES[key.slice(2)];if(!f)return '';const c=f.t.slice(2);FACES[c]??=f;if(!this.sent[c]){this.sent[c]=1;const d={v:f.v,lm:f.lm};if(DB)DB.doc('table/f-'+c).set(d).catch(()=>{delete this.sent[c]});if(!DB){const l=[c,...store.get('sentfaces',[]).filter(x=>x!==c)];store.set('net/table/f-'+c,d);l.splice(8).forEach(x=>{try{localStorage.removeItem('dmhud.net/table/f-'+x)}catch{}});store.set('sentfaces',l)}}return f.t},
   // a player's screen asks for a face it was told about, and waits a moment if it is still on its way
@@ -48,7 +53,7 @@ const Faces={asked:{},sent:{},
    One hidden canvas paints every living portrait: the head sways, hair and mist drift like weed, eyes blink, and the
    mouth opens with the voice. Without WebGL, or when less movement is asked for, the painting simply stays still. */
 const AV='attribute vec2 a;varying vec2 p;void main(){p=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}';
-const AF=`precision highp float;varying vec2 p;uniform sampler2D T;uniform float t,m,b,up,seed;uniform vec3 M[3],E[6],W;uniform float nm,ne;
+const AF=`precision highp float;varying vec2 p;uniform sampler2D T;uniform float t,m,b,up,seed,nod;uniform vec3 M[3],E[6],W;uniform float nm,ne;
 float h(vec2 v){return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 v){vec2 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 float fb(vec2 v){return n(v)*.55+n(v*2.1+3.7)*.3+n(v*4.3+9.1)*.15;}
@@ -58,6 +63,8 @@ void main(){vec2 c=vec2(.5,.42);float unit=.13;
  // the sea it came up through still moves over it
  float wet=1.-up;u+=wet*wet*.16*(vec2(fb(p*4.+t*.6),fb(p*4.+7.-t*.6))-.5);
  float s=sin(t*.62+seed);u=c+(u-c)*(1.-.010*(sin(t*1.05+seed))*near);u.x-=(.0065*s+.003*sin(t*1.7+seed*2.))*near*(1.-smoothstep(.55,1.,p.y));u.y+=.0035*sin(t*1.05+seed)*near+m*.004;
+ // no mouth to move: a beak or a muzzle bobs with the words, and a pair takes turns
+ if(nod>0.){float g=m*(nod>1.5?.5+.5*sin(t*4.6+step(.5,p.x)*3.14):1.),w=(1.-smoothstep(.5,.95,p.y))*(nod>1.5?smoothstep(.02,.17,abs(p.x-.5)):1.);u.y-=g*w*(.012+.006*sin(t*9.));u.x+=g*w*.007*sin(t*5.3);}
  u+=far*.013*(vec2(fb(p*3.4+vec2(t*.13,seed)),fb(p*3.4+vec2(seed,-t*.15)))-.5)*2.;
  vec3 add=vec3(0.);float dark=0.,lid=0.,ld=1.;vec2 lu=u;
  if(W.z>0.){float d=length((p-W.xy)/W.z),k=1.-smoothstep(.2,1.35,d);u+=k*(.006+.032*m)*normalize(p-W.xy+1e-4)*sin(d*13.-t*(3.+5.*m));}
@@ -78,7 +85,7 @@ void main(){vec2 c=vec2(.5,.42);float unit=.13;
  float w=smoothstep(0.,.32,up*1.32-fb(p*2.6+seed)*.85-.12*p.y);a*=mix(w,1.,step(.999,up));gl_FragColor=vec4(col*a,a);}`;
 const Alive={gl:undefined,tex:{},on:[],raf:0,t0:performance.now(),
   init(){if(this.gl!==undefined)return this.gl;const c=this.c=document.createElement('canvas'),g=c.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false});this.gl=null;if(!g||calm)return null;
-    const sh=(k,s)=>{const o=g.createShader(k);g.shaderSource(o,s);g.compileShader(o);if(!g.getShaderParameter(o,g.COMPILE_STATUS))throw new Error(g.getShaderInfoLog(o));return o};try{const P=g.createProgram();g.attachShader(P,sh(g.VERTEX_SHADER,AV));g.attachShader(P,sh(g.FRAGMENT_SHADER,AF));g.linkProgram(P);g.useProgram(P);const b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);const l=g.getAttribLocation(P,'a');g.enableVertexAttribArray(l);g.vertexAttribPointer(l,2,g.FLOAT,false,0,0);this.u={};for(const n of ['T','t','m','b','up','seed','M','E','W','nm','ne'])this.u[n]=g.getUniformLocation(P,n);c.addEventListener('webglcontextlost',e=>{e.preventDefault();this.gl=undefined;this.tex={}});this.gl=g}catch(e){console.warn(e);this.gl=null}return this.gl},
+    const sh=(k,s)=>{const o=g.createShader(k);g.shaderSource(o,s);g.compileShader(o);if(!g.getShaderParameter(o,g.COMPILE_STATUS))throw new Error(g.getShaderInfoLog(o));return o};try{const P=g.createProgram();g.attachShader(P,sh(g.VERTEX_SHADER,AV));g.attachShader(P,sh(g.FRAGMENT_SHADER,AF));g.linkProgram(P);g.useProgram(P);const b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);const l=g.getAttribLocation(P,'a');g.enableVertexAttribArray(l);g.vertexAttribPointer(l,2,g.FLOAT,false,0,0);this.u={};for(const n of ['T','t','m','b','up','seed','nod','M','E','W','nm','ne'])this.u[n]=g.getUniformLocation(P,n);c.addEventListener('webglcontextlost',e=>{e.preventDefault();this.gl=undefined;this.tex={}});this.gl=g}catch(e){console.warn(e);this.gl=null}return this.gl},
   url:k=>k[0]==='g'?GAL[k.slice(2)]&&'faces/'+k.slice(2)+'.webp':FACES[k.slice(2)]?.u,
   load(key){let x=this.tex[key];if(x)return x.ok&&x;const u=this.url(key);if(!u)return null;x=this.tex[key]={at:0};const i=new Image;i.onload=()=>{const g=this.gl;if(!g)return;x.t=g.createTexture();g.bindTexture(g.TEXTURE_2D,x.t);try{g.texImage2D(g.TEXTURE_2D,0,g.RGB,g.RGB,g.UNSIGNED_BYTE,i)}catch{return}for(const [a,b] of [[g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE],[g.TEXTURE_MIN_FILTER,g.LINEAR],[g.TEXTURE_MAG_FILTER,g.LINEAR]])g.texParameteri(g.TEXTURE_2D,a,b);x.ok=1;const l=Object.entries(this.tex).filter(e=>e[1].ok).sort((a,b)=>a[1].at-b[1].at);while(l.length>8){const [k,v]=l.shift();g.deleteTexture(v.t);delete this.tex[k]}};i.onerror=()=>delete this.tex[key];i.src=u;return null},
   fresh(){for(const k in this.tex)if(k[0]!=='g'&&this.tex[k].ok){this.gl?.deleteTexture(this.tex[k].t);delete this.tex[k]}},
@@ -87,7 +94,7 @@ const Alive={gl:undefined,tex:{},on:[],raf:0,t0:performance.now(),
   frame(){this.raf=0;const now=performance.now();if(this.last&&now-this.last<30){this.raf=requestAnimationFrame(()=>this.frame());return}this.last=now;this.on=this.on.filter(c=>c.isConnected);if(!document.hidden)for(const c of this.on)this.draw(c,now);if(this.on.length)this.raf=requestAnimationFrame(()=>this.frame())},
   draw(c,now){const g=this.gl,key=c.dataset.live,x=g&&this.load(key),w=c.clientWidth;if(!x||!w){if(!x)c._t=Math.max(c._t,c.dataset.rise!==undefined?now:0);return}x.at=now;const N=Math.min(720,Math.round(w*Math.min(1.75,devicePixelRatio||1)));if(c.height!==N)c.width=c.height=N;if(this.c.height!==N)this.c.width=this.c.height=N;g.viewport(0,0,N,N);
     const l=lmOf(key),t=(now-this.t0)/1000,sd=hashOf(key)%100/16,u=this.u,flat=(a,n)=>{const o=new Float32Array(n*3);(a||[]).slice(0,n).forEach((q,i)=>o.set(q,i*3));return o},T=t+sd*7,cyc=T%5.3,bl=cyc<.26?Math.sin(cyc/.26*Math.PI):cyc>2.9&&cyc<3.1&&Math.floor(T/5.3)%3===0?Math.sin((cyc-2.9)/.2*Math.PI):0,v=Lips.on[c.dataset.voice]?.m||0,out=c.closest('.bye');if(out&&!c._o)c._o=now;const up=c._o?clamp(1-(now-c._o)/1000,0,1):clamp((now-c._t)/1700,0,1);
-    g.bindTexture(g.TEXTURE_2D,x.t);g.uniform1i(u.T,0);g.uniform1f(u.t,T);g.uniform1f(u.m,v);g.uniform1f(u.b,l.e?.length&&!l.s?bl:0);g.uniform1f(u.up,up);g.uniform1f(u.seed,sd);g.uniform3fv(u.M,flat(l.m,3));g.uniform3fv(u.E,flat(l.e,6));g.uniform3fv(u.W,new Float32Array(l.w||[0,0,0]));g.uniform1f(u.nm,Math.min(3,l.m?.length||0));g.uniform1f(u.ne,Math.min(6,l.e?.length||0));
+    g.bindTexture(g.TEXTURE_2D,x.t);g.uniform1i(u.T,0);g.uniform1f(u.t,T);g.uniform1f(u.m,v);g.uniform1f(u.b,l.e?.length&&!l.s?bl:0);g.uniform1f(u.up,up);g.uniform1f(u.seed,sd);g.uniform1f(u.nod,l.m?.length||l.w?0:l.e?.length>2?2:1);g.uniform3fv(u.M,flat(l.m,3));g.uniform3fv(u.E,flat(l.e,6));g.uniform3fv(u.W,new Float32Array(l.w||[0,0,0]));g.uniform1f(u.nm,Math.min(3,l.m?.length||0));g.uniform1f(u.ne,Math.min(6,l.e?.length||0));
     g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT);g.drawArrays(g.TRIANGLES,0,3);const d=c._d??=c.getContext('2d');d.clearRect(0,0,N,N);d.drawImage(this.c,0,0,N,N,0,0,N,N);if(!c._live){c._live=1;c.parentElement.classList.add('lit')}}};
 // a large portrait: the still painting, and over it the living one
 const portrait=(key,voice='',rise=0)=>`<div class="living" aria-hidden="true">${img4(key,'big')}<canvas data-live="${esc(key)}" data-voice="${esc(voice)}"${rise?' data-rise':''}></canvas></div>`;

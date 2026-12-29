@@ -138,7 +138,7 @@ const CUES0 = [
 ].map((c,i)=>({id:'q'+i,name:c[0],place:c[1],weather:c[2],mood:c[3],sting:c[4],text:c[5],ten:c[6]}));
 
 const MIN=1,HOUR=60,DAY=1440;
-const BLANK = () => ({
+const BLANK = () => ({cid:uid(),
   name:'My campaign', session:1, time:DAY+8*HOUR, tension:2, dark:false,
   scene:{place:'forest',weather:'clear',mood:'silence',title:'The road ahead',text:''},
   party:[], fight:{on:false,round:0,turn:0,units:[]}, beats:[], clocks:[], secrets:[], events:[], factions:[], npcs:[], cues:CUES0.map(c=>({...c})),
@@ -155,7 +155,7 @@ const FX=[['quake','Shake the ground'],['flash','Lightning'],['flicker','Lights 
 const CHECKS=['Perception','Insight','Investigation','Stealth','Persuasion','Deception','Intimidation','Athletics','Acrobatics','Arcana','History','Religion','Nature','Medicine','Survival','Sleight of Hand','Performance','Animal Handling','Strength save','Dexterity save','Constitution save','Intelligence save','Wisdom save','Charisma save'];
 // what characters get up to while nobody is watching; {n} is the character, {w} what they want, {p} a place
 const NEWS=['{n} has been asking about the party in {p}.','{n} was seen in {p} last night, and says it was somebody else.','{n} takes a step closer to what they want: {w}.','{n} has quarreled with someone in {p}, loudly.','{n} left something in {p}, wrapped in cloth, and has not come back for it.','{n} is packing.','{n} tells one person the truth in {p}. It is the wrong person.','{n} is waiting in {p}, and will wait all night.','{n} pays off an old debt in {p}. The coin is older than it should be.','{n} has stopped sleeping.','{n} gives up a little. Then they remember why: {w}.','A door in {p} is open that is never open. {n} was the last one through it.'];
-const SAMPLE = () => ({...BLANK(),
+const SAMPLE = () => ({...BLANK(),cid:'sample',
   name:'The Drowned Crown', session:7, sample:true, time:41*DAY+18*HOUR+40, tension:5, purse:214, where:'l1', trail:['l5','l3','l1'],
   land:[[[2600,-800],[560,-800],[540,-60],[505,60],[430,110],[455,190],[390,250],[330,262],[318,330],[372,372],[352,450],[410,500],[395,590],[450,640],[430,760],[480,1500],[2600,1500]],[[90,190],[180,130],[275,170],[262,250],[165,285],[85,250]]],
   places:[

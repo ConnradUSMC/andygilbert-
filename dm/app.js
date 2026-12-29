@@ -7,6 +7,7 @@ function tidy(o){ // make a loaded campaign complete and safe to draw
   const b=BLANK(),s={...b,...(o&&typeof o==='object'?o:{})};for(const k of ['party','beats','clocks','secrets','events','factions','npcs','cues','log','deck','acts','seeds','trackers','ledger','beasts','hands','book','pics','items','quests','places','land','trail','kinds','inbox','whispers','calls','more'])if(!Array.isArray(s[k]))s[k]=b[k]||[];
   for(const k of ['seats','seen'])if(!s[k]||typeof s[k]!=='object'||Array.isArray(s[k]))s[k]={};
   s.scene={...b.scene,...s.scene};s.fight={...b.fight,...s.fight};if(!Array.isArray(s.fight.units))s.fight.units=[];s.table={...b.table,...s.table};s.time=num(s.time,b.time);s.tension=clamp(num(s.tension),0,10);
+  s.cid=String(o?.cid||'own').replace(/[^\w]/g,'')||'own';// whose paintings these are, so one campaign never wears another's faces
   s.party=s.party.map(p=>({conds:[],ds:[0,0],tmp:0,...p,hp:num(p.hp),max:num(p.max,1),lvl:clamp(num(p.lvl,1),1,20),ac:num(p.ac,10),pp:num(p.pp,10),dex:num(p.dex)}));
   s.beats=s.beats.map(x=>({st:'idle',...x,to:Array.isArray(x.to)?x.to:[],x:num(x.x),y:num(x.y)}));s.clocks=s.clocks.map(c=>({...c,n:num(c.n),of:clamp(num(c.of,6),2,12),every:num(c.every)}));
   s.beasts=s.beasts.filter(b=>b&&b.name).map(b=>({cr:'0',spd:'30 ft',hd:'1d8',trait:'',...b,name:String(b.name),xp:num(b.xp),ac:num(b.ac,10),hp:num(b.hp,1),dex:num(b.dex),leg:num(b.leg),atk:(Array.isArray(b.atk)?b.atk:[]).map(a=>({n:String(a.n||'Attack'),hit:a.hit==null?null:num(a.hit),dmg:String(a.dmg||'0'),note:String(a.note||'')}))}));
